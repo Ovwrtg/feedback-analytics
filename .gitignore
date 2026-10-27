@@ -1,0 +1,18 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# private, never committed
+CLAUDE.local.md
+.env
+data/
+models/
+.claude/settings.local.json
+
