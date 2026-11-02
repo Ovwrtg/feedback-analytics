@@ -1,0 +1,148 @@
+import json
+
+import pandas as pd
+import pytest
+
+from feedback_analytics.processing.clean_reviews import clean_reviews, complete_runs
+
+APP_ID = 1
+
+
+def make_review(review_id, *, updated=100, language="english", **fields):
+    return {
+        "recommendationid": review_id,
+        "language": language,
+        "review": "text",
+        "voted_up": True,
+        "timestamp_created": 50,
+        "timestamp_updated": updated,
+        "votes_up": 0,
+        "weighted_vote_score": 0.5,
+        "author": {"playtime_at_review": 10, "playtime_forever": 20, "steamid": "7"},
+        "steam_purchase": True,
+        "received_for_free": False,
+        "refunded": False,
+        "primarily_steam_deck": False,
+        "written_during_early_access": False,
+    } | fields
+
+
+def write_run(raw_root, name, reviews, *, complete=True):
+    run = raw_root / str(APP_ID) / "reviews" / name
+    run.mkdir(parents=True)
+    with open(run / "reviews.jsonl", "w", encoding="utf-8") as f:
+        for review in reviews:
+            f.write(json.dumps(review) + "\n")
+    if complete:
+        (run / "manifest.json").write_text(json.dumps({"complete": True}))
+    return run
+
+
+def clean(tmp_path, languages=("english",)):
+    path = clean_reviews(APP_ID, languages, tmp_path / "raw", tmp_path / "processed")
+    return pd.read_parquet(path)
+
+
+def test_writes_one_table_per_game(tmp_path):
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", [make_review("1")])
+    path = clean_reviews(APP_ID, ["english"], tmp_path / "raw", tmp_path / "processed")
+    assert path == tmp_path / "processed" / str(APP_ID) / "reviews.parquet"
+    assert path.is_file()
+
+
+def test_runs_without_a_complete_manifest_are_ignored(tmp_path):
+    raw = tmp_path / "raw"
+    done = write_run(raw, "2026-01-01T000000Z", [make_review("1")])
+    write_run(raw, "2026-01-02T000000Z", [make_review("2")], complete=False)
+    assert complete_runs(raw, APP_ID) == [done]
+    assert list(clean(tmp_path)["recommendationid"]) == ["1"]
+
+
+def test_no_complete_run_is_an_error(tmp_path):
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", [], complete=False)
+    with pytest.raises(FileNotFoundError):
+        clean(tmp_path)
+
+
+def test_keeps_the_latest_edit_whichever_run_it_is_in(tmp_path):
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1", updated=200, review="new")])
+    write_run(raw, "2026-01-02T000000Z", [make_review("1", updated=100, review="old")])
+    table = clean(tmp_path)
+    assert list(table["review"]) == ["new"]
+    assert list(table["source_run"]) == ["2026-01-01T000000Z"]
+
+
+def test_same_timestamp_keeps_the_newer_run(tmp_path):
+    # Vote counts change without touching timestamp_updated.
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1", votes_up=1)])
+    write_run(raw, "2026-01-02T000000Z", [make_review("1", votes_up=9)])
+    assert list(clean(tmp_path)["votes_up"]) == [9]
+
+
+def test_keeps_only_the_game_languages(tmp_path):
+    reviews = [make_review("1"), make_review("2", language="spanish")]
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", reviews)
+    assert list(clean(tmp_path)["recommendationid"]) == ["1"]
+
+
+def test_language_filter_uses_the_latest_version(tmp_path):
+    # An outdated English version must not stand in for a review now in Spanish.
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1", updated=100)])
+    newer = [make_review("1", updated=200, language="spanish"), make_review("2")]
+    write_run(raw, "2026-01-02T000000Z", newer)
+    assert list(clean(tmp_path)["recommendationid"]) == ["2"]
+
+
+def test_no_review_in_the_game_languages_is_an_error(tmp_path):
+    reviews = [make_review("1", language="spanish")]
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", reviews)
+    with pytest.raises(ValueError):
+        clean(tmp_path)
+
+
+def test_flattens_nested_fields(tmp_path):
+    hardware = {
+        "os": "Linux",
+        "cpu_name": "Ryzen",
+        "adapter_description": "RTX",
+        "system_ram": "32 GB",
+        "vram_size": 8192,
+    }
+    reviews = [
+        make_review("1", hardware=hardware, timestamp_dev_responded=300),
+        make_review("2", timestamp_dev_responded=0),
+    ]
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", reviews)
+    with_all, with_none = clean(tmp_path).to_dict("records")
+    assert with_all["app_id"] == APP_ID
+    assert with_all["playtime_at_review"] == 10
+    assert with_all["hardware_gpu"] == "RTX"
+    assert with_all["hardware_vram"] == 8192
+    assert with_all["timestamp_dev_responded"] == pd.Timestamp(300, unit="s", tz="UTC")
+    assert pd.isna(with_none["hardware_vram"])
+    assert pd.isna(with_none["developer_response"])
+    assert pd.isna(with_none["timestamp_dev_responded"])
+
+
+def test_timestamps_are_utc_datetimes(tmp_path):
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", [make_review("1")])
+    created = clean(tmp_path)["timestamp_created"].iloc[0]
+    assert created == pd.Timestamp(50, unit="s", tz="UTC")
+
+
+def test_same_input_gives_the_same_order(tmp_path):
+    reviews = [
+        make_review("2", timestamp_created=60),
+        make_review("3", timestamp_created=50),
+        make_review("1", timestamp_created=50),
+    ]
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", reviews)
+    assert list(clean(tmp_path)["recommendationid"]) == ["1", "3", "2"]
+
+
+def test_author_id_is_not_kept(tmp_path):
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", [make_review("1")])
+    assert "steamid" not in clean(tmp_path).columns

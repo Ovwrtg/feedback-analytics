@@ -11,27 +11,40 @@ import httpx
 
 from feedback_analytics.config import GAMES_FILE, load_games, select_games
 from feedback_analytics.ingest.reviews_download import download_reviews
+from feedback_analytics.processing.clean_reviews import clean_reviews
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="feedback-analytics")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    ingest = commands.add_parser(
-        "ingest-reviews", help="download all reviews into a new raw run folder"
-    )
-    ingest.add_argument(
+    # Options every stage shares; each subcommand inherits them through `parents`.
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
         "--game", type=int, metavar="APP_ID", help="only this game, even if disabled"
     )
-    ingest.add_argument("--games-file", type=Path, default=GAMES_FILE)
-    ingest.add_argument("--raw-dir", type=Path, default=Path("data/raw"))
+    common.add_argument("--games-file", type=Path, default=GAMES_FILE)
+    common.add_argument("--raw-dir", type=Path, default=Path("data/raw"))
+
+    commands.add_parser(
+        "ingest-reviews",
+        parents=[common],
+        help="download all reviews into a new raw run folder",
+    )
+    clean = commands.add_parser(
+        "clean-reviews",
+        parents=[common],
+        help="merge raw runs into one table per game",
+    )
+    clean.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request
 
+    games = select_games(load_games(args.games_file), args.game)
+
     if args.command == "ingest-reviews":
-        games = select_games(load_games(args.games_file), args.game)
         with httpx.Client(timeout=30) as client:
             for game in games:
                 logging.info("Downloading reviews of %s (%d)", game.name, game.app_id)
@@ -39,3 +52,11 @@ def main(argv: list[str] | None = None) -> None:
                     client, game.app_id, game.languages, args.raw_dir
                 )
                 logging.info("Done: %s", run_dir)
+
+    if args.command == "clean-reviews":
+        for game in games:
+            logging.info("Cleaning reviews of %s (%d)", game.name, game.app_id)
+            output = clean_reviews(
+                game.app_id, game.languages, args.raw_dir, args.processed_dir
+            )
+            logging.info("Done: %s", output)
