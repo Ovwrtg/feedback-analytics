@@ -11,6 +11,7 @@ One run lives in ``<raw_root>/<app_id>/reviews/<start time, UTC>/``:
 """
 
 import json
+import logging
 import time
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
@@ -23,6 +24,9 @@ from feedback_analytics.ingest.steam_reviews import build_params, get_page, iter
 # Totals with the filter on and off can differ by a review or two from caching
 # alone; a real flagged period hides far more than that.
 OFFTOPIC_TOLERANCE = 5
+PROGRESS_EVERY = 100  # pages between progress log lines
+
+logger = logging.getLogger(__name__)
 
 
 def count_matching(
@@ -62,6 +66,7 @@ def download_reviews(
         ),
     }
     hidden = totals["offtopic_filter_off"] - totals["offtopic_filter_on"]
+    logger.info("Totals: %s", totals)
 
     if abs(hidden) <= OFFTOPIC_TOLERANCE:
         filtered_pass = {
@@ -73,20 +78,24 @@ def download_reviews(
         # Filter on first: a review created or edited after this pass started
         # can then only be missing from it, never wrongly present, and the
         # cleaning stage uses this start time to avoid flagging such reviews.
+        logger.info("Steam hides %d reviews: running the filtered pass", hidden)
         filtered_started = clock()
         n_ids = 0
         with open(run_dir / "filtered_ids.txt", "w") as f:
-            for page in iter_pages(
+            pages = iter_pages(
                 client,
                 app_id,
                 languages,
                 filter_offtopic=True,
                 delay=delay,
                 sleep=sleep,
-            ):
+            )
+            for n_pages, page in enumerate(pages, start=1):
                 for review in page["reviews"]:
                     f.write(review["recommendationid"] + "\n")
                     n_ids += 1
+                if n_pages % PROGRESS_EVERY == 0:
+                    logger.info("Filtered pass: %d pages, %d IDs", n_pages, n_ids)
         filtered_pass = {
             "status": "done",
             "started_at": filtered_started.isoformat(),
@@ -104,6 +113,13 @@ def download_reviews(
             for review in page["reviews"]:
                 f.write(json.dumps(review, ensure_ascii=False) + "\n")
                 n_reviews += 1
+            if n_pages % PROGRESS_EVERY == 0:
+                logger.info(
+                    "%d pages, %d of ~%d reviews",
+                    n_pages,
+                    n_reviews,
+                    totals["offtopic_filter_off"],
+                )
 
     finished = clock()
     manifest = {

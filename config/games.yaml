@@ -1,0 +1,24 @@
+# Games the pipeline processes (D8). Commands run every enabled game, or only
+# the one passed with --game <app_id>, enabled or not.
+# app_id is the number in the game's Steam store URL.
+
+games:
+  - app_id: 2183900
+    name: "Warhammer 40,000: Space Marine 2"
+    languages: [english]
+    enabled: true
+
+  - app_id: 1245620
+    name: "Elden Ring"
+    languages: [english]
+    enabled: false
+
+  - app_id: 367520
+    name: "Hollow Knight"
+    languages: [english]
+    enabled: false
+
+  - app_id: 1091500
+    name: "Cyberpunk 2077"
+    languages: [english]
+    enabled: false
