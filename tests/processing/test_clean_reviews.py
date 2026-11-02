@@ -27,14 +27,34 @@ def make_review(review_id, *, updated=100, language="english", **fields):
     } | fields
 
 
-def write_run(raw_root, name, reviews, *, complete=True):
+def write_run(
+    raw_root,
+    name,
+    reviews,
+    *,
+    complete=True,
+    languages=("english", "spanish"),
+    filtered_pass_start=None,
+    filtered_ids=(),
+):
+    """A raw run folder; `filtered_pass_start` (in seconds) means that pass ran."""
     run = raw_root / str(APP_ID) / "reviews" / name
     run.mkdir(parents=True)
     with open(run / "reviews.jsonl", "w", encoding="utf-8") as f:
         for review in reviews:
             f.write(json.dumps(review) + "\n")
+    filtered_pass = {"status": "skipped"}
+    if filtered_pass_start is not None:
+        started = pd.Timestamp(filtered_pass_start, unit="s", tz="UTC")
+        filtered_pass = {"status": "done", "started_at": started.isoformat()}
+        (run / "filtered_ids.txt").write_text("".join(f"{i}\n" for i in filtered_ids))
     if complete:
-        (run / "manifest.json").write_text(json.dumps({"complete": True}))
+        manifest = {
+            "complete": True,
+            "languages": list(languages),
+            "filtered_pass": filtered_pass,
+        }
+        (run / "manifest.json").write_text(json.dumps(manifest))
     return run
 
 
@@ -146,3 +166,105 @@ def test_same_input_gives_the_same_order(tmp_path):
 def test_author_id_is_not_kept(tmp_path):
     write_run(tmp_path / "raw", "2026-01-01T000000Z", [make_review("1")])
     assert "steamid" not in clean(tmp_path).columns
+
+
+def flags(tmp_path, column, languages=("english",)):
+    table = clean(tmp_path, languages)
+    return dict(zip(table["recommendationid"], table[column], strict=True))
+
+
+def test_review_missing_from_the_latest_run_is_flagged_not_removed(tmp_path):
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1"), make_review("2")])
+    write_run(raw, "2026-01-02T000000Z", [make_review("1")])
+    assert flags(tmp_path, "deleted") == {"1": False, "2": True}
+
+
+def test_review_that_comes_back_is_no_longer_deleted(tmp_path):
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1")])
+    write_run(raw, "2026-01-02T000000Z", [make_review("2")])
+    write_run(raw, "2026-01-03T000000Z", [make_review("1"), make_review("2")])
+    assert flags(tmp_path, "deleted") == {"1": False, "2": False}
+
+
+def test_review_in_the_latest_run_is_not_deleted_if_an_older_copy_won(tmp_path):
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1", updated=200)])
+    write_run(raw, "2026-01-02T000000Z", [make_review("1", updated=100)])
+    assert flags(tmp_path, "deleted") == {"1": False}
+
+
+def test_language_the_latest_run_did_not_ask_for_is_not_deleted(tmp_path):
+    raw = tmp_path / "raw"
+    spanish = make_review("1", language="spanish")
+    write_run(raw, "2026-01-01T000000Z", [spanish, make_review("2")])
+    write_run(raw, "2026-01-02T000000Z", [make_review("2")], languages=["english"])
+    result = flags(tmp_path, "deleted", languages=("english", "spanish"))
+    assert result == {"1": False, "2": False}
+
+
+def test_unfinished_run_does_not_mark_reviews_deleted(tmp_path):
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1")])
+    write_run(raw, "2026-01-02T000000Z", [], complete=False)
+    assert flags(tmp_path, "deleted") == {"1": False}
+
+
+def test_nothing_is_offtopic_when_the_filtered_pass_was_skipped(tmp_path):
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", [make_review("1")])
+    assert flags(tmp_path, "offtopic_period") == {"1": False}
+
+
+def test_review_hidden_by_the_filter_is_offtopic(tmp_path):
+    reviews = [make_review("shown"), make_review("hidden")]
+    write_run(
+        tmp_path / "raw",
+        "2026-01-01T000000Z",
+        reviews,
+        filtered_pass_start=150,
+        filtered_ids=["shown"],
+    )
+    assert flags(tmp_path, "offtopic_period") == {"shown": False, "hidden": True}
+
+
+def test_review_edited_between_the_passes_is_not_offtopic(tmp_path):
+    # Updated after the filtered pass started: it may have changed place in the
+    # sort and been missed, so its absence from that pass proves nothing.
+    reviews = [make_review("edited", updated=200), make_review("at_start", updated=150)]
+    write_run(
+        tmp_path / "raw",
+        "2026-01-01T000000Z",
+        reviews,
+        filtered_pass_start=150,
+    )
+    assert flags(tmp_path, "offtopic_period") == {"edited": False, "at_start": False}
+
+
+def test_offtopic_comes_from_the_most_recent_check(tmp_path):
+    # Steam stopped hiding the period, so the old check no longer counts.
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1")], filtered_pass_start=150)
+    write_run(raw, "2026-01-02T000000Z", [make_review("1")])
+    assert flags(tmp_path, "offtopic_period") == {"1": False}
+
+
+def test_steam_can_flag_a_period_after_the_fact(tmp_path):
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1")])
+    write_run(raw, "2026-01-02T000000Z", [make_review("1")], filtered_pass_start=150)
+    assert flags(tmp_path, "offtopic_period") == {"1": True}
+
+
+def test_review_only_in_an_older_run_is_deleted_not_offtopic(tmp_path):
+    raw = tmp_path / "raw"
+    write_run(raw, "2026-01-01T000000Z", [make_review("1"), make_review("2")])
+    write_run(
+        raw,
+        "2026-01-02T000000Z",
+        [make_review("1")],
+        filtered_pass_start=150,
+        filtered_ids=["1"],
+    )
+    assert flags(tmp_path, "offtopic_period") == {"1": False, "2": False}
+    assert flags(tmp_path, "deleted") == {"1": False, "2": True}

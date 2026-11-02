@@ -126,6 +126,41 @@ def build_table(
     )
 
 
+def add_flags(table: pd.DataFrame, latest_run: Path) -> pd.DataFrame:
+    """Add the ``deleted`` and ``offtopic_period`` flags (D11, D16).
+
+    Both come only from the latest complete run, so they are decided afresh on
+    every clean: a review that comes back or a period Steam stops hiding clears
+    its flag. Flagged rows stay in the table; later stages filter them by
+    default. Every complete run is assumed to be a full download.
+    """
+    manifest = json.loads((latest_run / "manifest.json").read_text())
+    with open(latest_run / "reviews.jsonl", encoding="utf-8") as f:
+        ids_in_run = {json.loads(line)["recommendationid"] for line in f}
+    in_run = table["recommendationid"].isin(ids_in_run)
+
+    # A language the run didn't ask for says nothing about deletion. A review
+    # edited during the run can be missed and wrongly flagged here; that is rare
+    # (under one per run) and the next full download clears it.
+    asked_for = table["language"].isin(manifest["languages"])
+    table["deleted"] = asked_for & ~in_run
+
+    filtered_pass = manifest["filtered_pass"]
+    if filtered_pass["status"] == "done":
+        visible_ids = set((latest_run / "filtered_ids.txt").read_text().split())
+        # Only a review last updated before the filtered pass started could have
+        # appeared in it, so only then does its absence mean Steam hides it.
+        started = pd.Timestamp(filtered_pass["started_at"])
+        table["offtopic_period"] = (
+            in_run
+            & ~table["recommendationid"].isin(visible_ids)
+            & (table["timestamp_updated"] < started)
+        )
+    else:
+        table["offtopic_period"] = False
+    return table
+
+
 def clean_reviews(
     app_id: int,
     languages: Sequence[str],
@@ -137,13 +172,15 @@ def clean_reviews(
     if not runs:
         raise FileNotFoundError(f"no complete review run for app_id {app_id}")
     latest = latest_versions(runs)
-    table = build_table(app_id, latest, languages)
+    table = add_flags(build_table(app_id, latest, languages), runs[-1])
     logger.info(
-        "%d complete runs, %d unique reviews, %d in %s",
+        "%d complete runs, %d unique reviews, %d in %s: %d deleted, %d off-topic",
         len(runs),
         len(latest),
         len(table),
         list(languages),
+        table["deleted"].sum(),
+        table["offtopic_period"].sum(),
     )
     output = processed_root / str(app_id) / "reviews.parquet"
     output.parent.mkdir(parents=True, exist_ok=True)
