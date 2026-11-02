@@ -37,7 +37,7 @@ def test_text_without_usable_words(text):
     "text",
     [
         "gg",
-        "FOR THE EMPEROR!!!!!!!!!!!!!!!!!!",
+        "SHOUTING WITH PUNCTUATION!!!!!!!!!!!!!!!!!!",
         "10/10 would buy again",
         "すごい",
         "great game ⣿⣿⣿",

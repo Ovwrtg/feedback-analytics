@@ -1,10 +1,10 @@
 [project]
 name = "feedback-analytics"
 version = "0.1.0"
-description = "Add your description here"
+description = "Batch pipeline that turns unstructured customer reviews into aspect-level sentiment"
 readme = "README.md"
 authors = [
-    { name = "ovwrtg", email = "12345678+ovwrtg@users.noreply.github.com" }
+    { name = "ovwrtg", email = "152319579+Ovwrtg@users.noreply.github.com" }
 ]
 requires-python = ">=3.13"
 dependencies = [
