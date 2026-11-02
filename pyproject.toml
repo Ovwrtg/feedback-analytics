@@ -8,11 +8,13 @@ authors = [
 ]
 requires-python = ">=3.13"
 dependencies = [
+    "en-core-web-sm",
     "fast-langdetect>=1.1.0",
     "httpx>=0.28.1",
     "pandas>=3.1.0",
     "pyarrow>=26.0.0",
     "pyyaml>=6.0.3",
+    "spacy>=3.8.18",
 ]
 
 [project.scripts]
@@ -45,3 +47,6 @@ select = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
