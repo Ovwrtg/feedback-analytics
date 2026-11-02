@@ -13,6 +13,12 @@ from typing import Any
 
 import pandas as pd
 
+from feedback_analytics.processing.text_checks import (
+    Detector,
+    check_text,
+    detect_language,
+)
+
 Review = dict[str, Any]
 
 # Columns that are missing on most reviews. Without an explicit type, a column
@@ -161,11 +167,30 @@ def add_flags(table: pd.DataFrame, latest_run: Path) -> pd.DataFrame:
     return table
 
 
+def add_text_checks(table: pd.DataFrame, detect: Detector) -> pd.DataFrame:
+    """Add the ``no_usable_text`` and language columns (see ``text_checks``).
+
+    Like the other flags, these only mark rows: a review with no usable text
+    skips the aspect stages by default but still counts in the recommendation
+    rate through ``voted_up``.
+    """
+    checks = [
+        check_text(text, language, detect)
+        for text, language in zip(table["review"], table["language"], strict=True)
+    ]
+    columns = pd.DataFrame(checks, index=table.index).astype(
+        {"detected_language": "str", "language_confidence": "float64"}
+    )
+    return table.join(columns)
+
+
 def clean_reviews(
     app_id: int,
     languages: Sequence[str],
     raw_root: Path,
     processed_root: Path,
+    *,
+    detect: Detector = detect_language,
 ) -> Path:
     """Build one game's reviews table from its raw runs; return the file path."""
     runs = complete_runs(raw_root, app_id)
@@ -173,14 +198,18 @@ def clean_reviews(
         raise FileNotFoundError(f"no complete review run for app_id {app_id}")
     latest = latest_versions(runs)
     table = add_flags(build_table(app_id, latest, languages), runs[-1])
+    table = add_text_checks(table, detect)
     logger.info(
-        "%d complete runs, %d unique reviews, %d in %s: %d deleted, %d off-topic",
+        "%d complete runs, %d unique reviews, %d in %s: %d deleted, %d off-topic, "
+        "%d no usable text, %d language mismatch",
         len(runs),
         len(latest),
         len(table),
         list(languages),
         table["deleted"].sum(),
         table["offtopic_period"].sum(),
+        table["no_usable_text"].sum(),
+        table["language_mismatch"].sum(),
     )
     output = processed_root / str(app_id) / "reviews.parquet"
     output.parent.mkdir(parents=True, exist_ok=True)

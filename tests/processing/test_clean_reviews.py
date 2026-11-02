@@ -58,16 +58,18 @@ def write_run(
     return run
 
 
-def clean(tmp_path, languages=("english",)):
-    path = clean_reviews(APP_ID, languages, tmp_path / "raw", tmp_path / "processed")
+def clean(tmp_path, languages=("english",), detect=lambda text: ("en", 1.0)):
+    # A fake detector: the real one downloads a 125 MB model on first use.
+    path = clean_reviews(
+        APP_ID, languages, tmp_path / "raw", tmp_path / "processed", detect=detect
+    )
     return pd.read_parquet(path)
 
 
 def test_writes_one_table_per_game(tmp_path):
     write_run(tmp_path / "raw", "2026-01-01T000000Z", [make_review("1")])
-    path = clean_reviews(APP_ID, ["english"], tmp_path / "raw", tmp_path / "processed")
-    assert path == tmp_path / "processed" / str(APP_ID) / "reviews.parquet"
-    assert path.is_file()
+    clean(tmp_path)
+    assert (tmp_path / "processed" / str(APP_ID) / "reviews.parquet").is_file()
 
 
 def test_runs_without_a_complete_manifest_are_ignored(tmp_path):
@@ -268,3 +270,22 @@ def test_review_only_in_an_older_run_is_deleted_not_offtopic(tmp_path):
     )
     assert flags(tmp_path, "offtopic_period") == {"1": False, "2": False}
     assert flags(tmp_path, "deleted") == {"1": False, "2": True}
+
+
+def test_text_checks_flag_rows_without_removing_them(tmp_path):
+    reviews = [
+        make_review("art", review="10/10"),
+        make_review("german", review="dieses spiel macht wirklich sehr viel spass"),
+        make_review("ok", review="this game is really a lot of good fun"),
+    ]
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", reviews)
+    table = clean(
+        tmp_path, detect=lambda text: ("de", 0.9) if "spiel" in text else ("en", 1.0)
+    ).set_index("recommendationid")
+    assert table.loc["art", "no_usable_text"]
+    assert pd.isna(table.loc["art", "detected_language"])
+    assert pd.isna(table.loc["art", "language_confidence"])
+    assert table.loc["german", "language_mismatch"]
+    assert table.loc["german", "detected_language"] == "de"
+    assert not table.loc["ok", "no_usable_text"]
+    assert not table.loc["ok", "language_mismatch"]
