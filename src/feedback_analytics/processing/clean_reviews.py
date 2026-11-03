@@ -201,7 +201,7 @@ def clean_reviews(
     table = add_text_checks(table, detect)
     logger.info(
         "%d complete runs, %d unique reviews, %d in %s: %d deleted, %d off-topic, "
-        "%d no usable text, %d language mismatch",
+        "%d no usable text, %d language mismatches removed",
         len(runs),
         len(latest),
         len(table),
@@ -211,6 +211,7 @@ def clean_reviews(
         table["no_usable_text"].sum(),
         table["language_mismatch"].sum(),
     )
+    table = table[~table["language_mismatch"]].drop(columns=["language_mismatch"])
     output = processed_root / str(app_id) / "reviews.parquet"
     output.parent.mkdir(parents=True, exist_ok=True)
     table.to_parquet(output, index=False)

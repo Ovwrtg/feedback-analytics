@@ -272,7 +272,7 @@ def test_review_only_in_an_older_run_is_deleted_not_offtopic(tmp_path):
     assert flags(tmp_path, "deleted") == {"1": False, "2": True}
 
 
-def test_text_checks_flag_rows_without_removing_them(tmp_path):
+def test_flags_unusable_text_and_removes_language_mismatches(tmp_path):
     reviews = [
         make_review("art", review="10/10"),
         make_review("german", review="dieses spiel macht wirklich sehr viel spass"),
@@ -285,7 +285,6 @@ def test_text_checks_flag_rows_without_removing_them(tmp_path):
     assert table.loc["art", "no_usable_text"]
     assert pd.isna(table.loc["art", "detected_language"])
     assert pd.isna(table.loc["art", "language_confidence"])
-    assert table.loc["german", "language_mismatch"]
-    assert table.loc["german", "detected_language"] == "de"
+    assert "german" not in table.index
+    assert "language_mismatch" not in table.columns
     assert not table.loc["ok", "no_usable_text"]
-    assert not table.loc["ok", "language_mismatch"]
