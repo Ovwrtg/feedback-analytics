@@ -11,6 +11,7 @@ wheels/
 
 # private, never committed
 CLAUDE.local.md
+private-notes/
 .env
 data/
 models/
