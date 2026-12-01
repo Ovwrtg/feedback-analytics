@@ -44,8 +44,12 @@ ignored by Git, and Git strips notebook outputs when a notebook is staged.
 
 ## D16: Flag and filter instead of deleting
 
-Exclusions are never deletions: a row gets a flag, later stages filter it by
+Exclusions are flags, not deletions: a row gets a flag, later stages filter it by
 default, and the filter can be switched off. This covers non-Steam purchases,
-off-topic periods, deleted reviews, reviews with no usable text and reviews whose
-language doesn't match the declared one. Non-Steam purchases are excluded by
-default to stay comparable with Steam's own score.
+off-topic periods, deleted reviews and reviews with no usable text. Non-Steam
+purchases are excluded by default to stay comparable with Steam's own score.
+
+The one exception is a review whose text is clearly in a different language from
+the one declared. Cleaning leaves it out of the table, so it doesn't count
+anywhere, but it stays in the raw download. Such reviews are rare, and a flag
+added complexity without changing any result.
