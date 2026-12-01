@@ -38,7 +38,6 @@ def build_params(
     languages: Sequence[str],
     cursor: str,
     *,
-    filter_offtopic: bool,
     sort: ReviewSort = ReviewSort.UPDATED,
     purchase_type: PurchaseType = PurchaseType.ALL,
 ) -> dict[str, str | int]:
@@ -49,10 +48,10 @@ def build_params(
         "num_per_page": PAGE_SIZE,
         "filter": int(sort),
         "purchase_type": int(purchase_type),
-        # Always sent, as 0/1: httpx would turn a bool into "true", which Steam
-        # ignores. With the filter on (Steam's default), whole review-bomb
-        # periods are hidden (D11).
-        "filter_offtopic_activity": int(filter_offtopic),
+        # Steam's default, sent explicitly: whole review-bomb periods are left
+        # out, as on the store page (D11). Sent as 1, not True: httpx would
+        # turn a bool into "true", which Steam ignores.
+        "filter_offtopic_activity": 1,
     }
     for i, language in enumerate(languages):
         params[f"languages[{i}]"] = language
@@ -100,7 +99,6 @@ def iter_pages(
     app_id: int,
     languages: Sequence[str],
     *,
-    filter_offtopic: bool,
     delay: float = 0.5,
     sleep: Callable[[float], None] = time.sleep,
 ) -> Iterator[Page]:
@@ -112,9 +110,7 @@ def iter_pages(
     """
     cursor = "*"
     while True:
-        params = build_params(
-            app_id, languages, cursor, filter_offtopic=filter_offtopic
-        )
+        params = build_params(app_id, languages, cursor)
         page = get_page(client, params, sleep=sleep)
         if not page.get("reviews"):
             return

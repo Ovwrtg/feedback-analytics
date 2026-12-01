@@ -13,23 +13,25 @@ polarity from the reviewer's recommendation.
 
 ## D5: Raw downloads are never changed
 
-Every download gets its own folder, with the UTC start time as its name, and all
-later stages can be regenerated from those folders. A manifest is written last, so a
-folder without one is an unfinished run and gets ignored.
+Every download gets its own folder, with the UTC start time as its name, and is
+never changed afterwards, so later stages can always be regenerated. A manifest is
+written last, so a folder without one is an unfinished run and gets ignored.
+
+Every download is a full one, so cleaning reads only the newest complete folder: it
+holds every review that still exists, and a review deleted since an older download
+is simply absent.
 
 ## D8: Built for one game, ready for many
 
 Tables and data paths all carry the `app_id`. `config/games.yaml` says which games
 to process, and no code names a specific game.
 
-## D11: Off-topic review periods are flagged, not removed
+## D11: Review bombs are left out, as on Steam's store page
 
-Steam can hide periods of reviews driven by events unrelated to the product itself,
-such as a publisher controversy. It marks periods rather than individual reviews, so a
-review counts as off-topic when it appears with Steam's filter off but not with
-it on. Reviews updated after the filtered download began are not flagged, because
-their absence could just be timing. Genuine reviews from a flagged period get
-flagged too.
+Steam hides periods of reviews driven by events unrelated to the product itself,
+such as a publisher controversy. Downloads keep Steam's default filter, so those
+reviews never enter the data. Steam hides whole periods, so genuine reviews
+written during one are left out too.
 
 ## D12: Keep exact timestamps, choose time buckets when displaying
 
@@ -42,12 +44,12 @@ product updates compares a set number of days either side of each date.
 Only IDs, labels, code and results are committed. `data/` and `models/` are
 ignored by Git, and Git strips notebook outputs when a notebook is staged.
 
-## D16: Flag and filter instead of deleting
+## D16: Mark instead of delete
 
-Exclusions are flags, not deletions: a row gets a flag, later stages filter it by
-default, and the filter can be switched off. This covers non-Steam purchases,
-off-topic periods, deleted reviews and reviews with no usable text. Non-Steam
-purchases are excluded by default to stay comparable with Steam's own score.
+A review with no usable text (no letters, or mostly text art) gets a flag rather
+than being removed: it skips the aspect steps but still counts towards the
+recommendation rate. Reviews from copies bought outside Steam are kept like any
+other.
 
 The one exception is a review whose text is clearly in a different language from
 the one declared. Cleaning leaves it out of the table, so it doesn't count

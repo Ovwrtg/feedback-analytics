@@ -7,35 +7,31 @@ import pytest
 
 from feedback_analytics.ingest.reviews_download import download_reviews
 
-# Pages keyed by (off-topic filter on?, cursor). Review 2 is hidden by the filter.
+# Pages keyed by cursor. Only the first page reports the total, as on Steam.
 PAGES = {
-    (False, "*"): {
+    "*": {
         "reviews": [{"recommendationid": "1"}, {"recommendationid": "2"}],
         "cursor": "a",
+        "total_matching": 3,
     },
-    (False, "a"): {"reviews": [{"recommendationid": "3"}], "cursor": "b"},
-    (True, "*"): {"reviews": [{"recommendationid": "1"}], "cursor": "a"},
-    (True, "a"): {"reviews": [{"recommendationid": "3"}], "cursor": "b"},
+    "a": {"reviews": [{"recommendationid": "3"}], "cursor": "b"},
 }
 
 
-def fake_steam(totals, requests=None, fail_on=None):
-    """A client serving PAGES, reporting `totals[filter on?]` as total_matching.
+def fake_steam(requests=None, fail_on=None):
+    """A client serving PAGES by cursor; any other cursor gets an empty page.
 
-    Every request's (filter on?, cursor) is appended to `requests`; the one equal
-    to `fail_on` gets a 404.
+    Every request's parameters are appended to `requests`; the request whose
+    cursor equals `fail_on` gets a 404.
     """
 
     def handler(request):
-        key = (
-            request.url.params["filter_offtopic_activity"] == "1",
-            request.url.params["cursor"],
-        )
+        params = dict(request.url.params)
         if requests is not None:
-            requests.append(key)
-        if key == fail_on:
+            requests.append(params)
+        if params["cursor"] == fail_on:
             return httpx.Response(404)
-        page = PAGES.get(key, {"reviews": []}) | {"total_matching": totals[key[0]]}
+        page = PAGES.get(params["cursor"], {"reviews": []})
         return httpx.Response(200, json={"response": page})
 
     return httpx.Client(transport=httpx.MockTransport(handler))
@@ -65,50 +61,31 @@ def read_manifest(run_dir):
 
 
 def test_writes_reviews_and_manifest_into_timestamped_folder(tmp_path):
-    run_dir = download(fake_steam({True: 3, False: 3}), tmp_path)
+    run_dir = download(fake_steam(), tmp_path)
 
     assert run_dir == tmp_path / "42" / "reviews" / "2026-11-01T120000Z"
     lines = (run_dir / "reviews.jsonl").read_text().splitlines()
     assert [json.loads(line)["recommendationid"] for line in lines] == ["1", "2", "3"]
     manifest = read_manifest(run_dir)
     assert manifest["complete"] is True
-    assert manifest["unfiltered_pass"]["n_reviews"] == 3
-    assert manifest["unfiltered_pass"]["params"]["filter_offtopic_activity"] == 0
+    assert manifest["total_matching"] == 3
+    assert manifest["n_pages"] == 2
+    assert manifest["n_reviews"] == 3
+    assert "cursor" not in manifest["params"]
 
 
-def test_skips_filtered_pass_when_totals_match(tmp_path):
-    run_dir = download(fake_steam({True: 3, False: 4}), tmp_path)
-
-    assert read_manifest(run_dir)["filtered_pass"]["status"] == "skipped"
-    assert not (run_dir / "filtered_ids.txt").exists()
-
-
-def test_filtered_pass_runs_first_and_stores_ids(tmp_path):
+def test_every_request_leaves_out_review_bombs_and_keeps_all_purchases(tmp_path):
     requests = []
-    run_dir = download(fake_steam({True: 100, False: 200}, requests), tmp_path)
+    download(fake_steam(requests), tmp_path)
 
-    paging = requests[2:]  # the first two requests only read the totals
-    assert paging == [
-        (True, "*"),
-        (True, "a"),
-        (True, "b"),
-        (False, "*"),
-        (False, "a"),
-        (False, "b"),
-    ]
-    assert (run_dir / "filtered_ids.txt").read_text() == "1\n3\n"
-    manifest = read_manifest(run_dir)
-    assert manifest["filtered_pass"]["status"] == "done"
-    assert (
-        manifest["filtered_pass"]["started_at"]
-        < manifest["unfiltered_pass"]["started_at"]
-    )
+    assert [r["cursor"] for r in requests] == ["*", "a", "b"]
+    assert all(r["filter_offtopic_activity"] == "1" for r in requests)  # D11
+    assert all(r["purchase_type"] == "1" for r in requests)  # D16
 
 
 def test_crashed_run_has_no_manifest(tmp_path):
-    client = fake_steam({True: 3, False: 3}, fail_on=(False, "a"))
     with pytest.raises(httpx.HTTPStatusError):
-        download(client, tmp_path)
+        download(fake_steam(fail_on="a"), tmp_path)
 
     run_dir = tmp_path / "42" / "reviews" / "2026-11-01T120000Z"
     assert (run_dir / "reviews.jsonl").exists()
@@ -119,6 +96,6 @@ def test_never_overwrites_an_existing_run(tmp_path):
     def frozen_clock():
         return datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
-    download(fake_steam({True: 3, False: 3}), tmp_path, frozen_clock)
+    download(fake_steam(), tmp_path, frozen_clock)
     with pytest.raises(FileExistsError):
-        download(fake_steam({True: 3, False: 3}), tmp_path, frozen_clock)
+        download(fake_steam(), tmp_path, frozen_clock)

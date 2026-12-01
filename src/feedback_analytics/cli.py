@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> None:
     clean = commands.add_parser(
         "clean-reviews",
         parents=[common],
-        help="merge raw runs into one table per game",
+        help="turn the newest download into one table per game",
     )
     clean.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
 

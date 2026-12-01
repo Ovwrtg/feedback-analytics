@@ -21,18 +21,17 @@ def reviews(*ids):
 
 
 def test_params_use_numeric_enums_and_indexed_languages():
-    params = build_params(42, ["english", "spanish"], "*", filter_offtopic=False)
+    params = build_params(42, ["english", "spanish"], "*")
     assert params["filter"] == 2  # updated
     assert params["purchase_type"] == 1  # all (D16)
-    assert params["filter_offtopic_activity"] == 0
     assert params["languages[0]"] == "english"
     assert params["languages[1]"] == "spanish"
     assert "language" not in params and "languages" not in params
 
 
-def test_offtopic_filter_is_sent_as_1_not_true():
-    params = build_params(42, ["english"], "*", filter_offtopic=True)
-    assert params["filter_offtopic_activity"] == 1
+def test_review_bomb_filter_is_on_and_sent_as_1_not_true():
+    params = build_params(42, ["english"], "*")
+    assert params["filter_offtopic_activity"] == 1  # D11
 
 
 # get_page
@@ -107,9 +106,7 @@ def fake_steam(pages_by_cursor):
 
 
 def collect_ids(client):
-    pages = iter_pages(
-        client, 42, ["english"], filter_offtopic=False, delay=0, sleep=lambda s: None
-    )
+    pages = iter_pages(client, 42, ["english"], delay=0, sleep=lambda s: None)
     return [r["recommendationid"] for page in pages for r in page["reviews"]]
 
 
