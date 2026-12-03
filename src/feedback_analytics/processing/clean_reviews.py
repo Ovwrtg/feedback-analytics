@@ -3,8 +3,7 @@
 Reads the newest complete run in ``<raw_root>/<app_id>/reviews/`` and writes
 ``<processed_root>/<app_id>/reviews.parquet``, one row per review. Every run is
 a full download, so the newest one holds every review that still exists; older
-runs are kept but not read. Raw files are only read, so this stage can always be
-rerun.
+runs are not read. Raw files are only read, so this stage can always be rerun.
 """
 
 import json

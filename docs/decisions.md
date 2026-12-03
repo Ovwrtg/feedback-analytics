@@ -19,7 +19,8 @@ written last, so a folder without one is an unfinished run and gets ignored.
 
 Every download is a full one, so cleaning reads only the newest complete folder: it
 holds every review that still exists, and a review deleted since an older download
-is simply absent.
+is simply absent. An older folder can be deleted once a newer one has been cleaned
+and checked.
 
 ## D8: Built for one game, ready for many
 
