@@ -1,6 +1,8 @@
 # Games the pipeline processes (D8). Commands run every enabled game, or only
 # the one passed with --game <app_id>, enabled or not.
 # app_id is the number in the game's Steam store URL.
+# The games after the first were picked for genre spread, to check the aspect
+# list against kinds of game the first one isn't (step 4).
 
 games:
   - app_id: 2183900
@@ -8,17 +10,47 @@ games:
     languages: [english]
     enabled: true
 
-  - app_id: 1245620
-    name: "Elden Ring"
+  - app_id: 2050650
+    name: "Resident Evil 4"
     languages: [english]
-    enabled: false
+    enabled: true
 
   - app_id: 367520
     name: "Hollow Knight"
     languages: [english]
-    enabled: false
+    enabled: true
+
+  - app_id: 289070
+    name: "Sid Meier's Civilization VI"
+    languages: [english]
+    enabled: true
+
+  - app_id: 2357570
+    name: "Overwatch 2"
+    languages: [english]
+    enabled: true
+
+  - app_id: 892970
+    name: "Valheim"
+    languages: [english]
+    enabled: true
+
+  - app_id: 1174180
+    name: "Red Dead Redemption 2"
+    languages: [english]
+    enabled: true
 
   - app_id: 1091500
     name: "Cyberpunk 2077"
     languages: [english]
-    enabled: false
+    enabled: true
+
+  - app_id: 413150
+    name: "Stardew Valley"
+    languages: [english]
+    enabled: true
+
+  - app_id: 1245620
+    name: "Elden Ring"
+    languages: [english]
+    enabled: true
