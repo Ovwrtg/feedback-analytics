@@ -81,7 +81,8 @@ def flatten(app_id: int, review: Review) -> dict[str, Any]:
         "timestamp_updated": review["timestamp_updated"],
         "votes_up": review["votes_up"],
         "weighted_vote_score": review["weighted_vote_score"],
-        "playtime_at_review": author["playtime_at_review"],
+        # Missing in some reviews from before 2019; empty then.
+        "playtime_at_review": author.get("playtime_at_review"),
         "playtime_forever": author["playtime_forever"],
         "steam_purchase": review["steam_purchase"],
         "refunded": review["refunded"],
@@ -107,6 +108,8 @@ def build_table(
     table = pd.DataFrame(rows)
     for column in ("timestamp_created", "timestamp_updated", "timestamp_dev_responded"):
         table[column] = pd.to_datetime(table[column], unit="s", utc=True)
+    # Whole minutes with room for gaps, so the type is the same with or without.
+    table["playtime_at_review"] = table["playtime_at_review"].astype("Int64")
     # Sorted so that the same input always gives the same file.
     return table.sort_values(
         ["timestamp_created", "recommendationid"], ignore_index=True

@@ -156,6 +156,16 @@ def test_flattens_nested_fields(tmp_path):
     assert pd.isna(not_replied["timestamp_dev_responded"])
 
 
+def test_keeps_old_reviews_without_playtime_at_review(tmp_path):
+    # Some reviews from before 2019 have no playtime_at_review at all.
+    old = make_review("1", author={"playtime_forever": 20, "steamid": "7"})
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", [old, make_review("2")])
+    table = clean(tmp_path)
+    assert pd.isna(table.loc[0, "playtime_at_review"])
+    assert table.loc[1, "playtime_at_review"] == 10
+    assert table["playtime_at_review"].dtype == "Int64"
+
+
 def test_reply_time_is_a_datetime_even_when_nobody_got_a_reply(tmp_path):
     # Otherwise an all-empty column would get a different type in the file.
     write_run(tmp_path / "raw", "2026-01-01T000000Z", [make_review("1")])
