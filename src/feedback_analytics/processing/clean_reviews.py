@@ -1,14 +1,17 @@
 """Clean stage: turn a game's newest download into one table (D5, D16).
 
 Reads the newest complete run in ``<raw_root>/<app_id>/reviews/`` and writes
-``<processed_root>/<app_id>/reviews.parquet``, one row per review. Every run is
-a full download, so the newest one holds every review that still exists; older
-runs are not read. Raw files are only read, so this stage can always be rerun.
+``<processed_root>/<app_id>/reviews.parquet``, one row per review, with its
+counts in ``reviews.summary.json``. Every run is a full download, so the newest
+one holds every review that still exists; older runs are not read. Raw files are
+only read, so this stage can always be rerun.
 """
 
 import json
 import logging
+import time
 from collections.abc import Sequence
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +22,7 @@ from feedback_analytics.processing.text_checks import (
     check_text,
     detect_language,
 )
+from feedback_analytics.summary import write_with_summary
 
 Review = dict[str, Any]
 
@@ -139,6 +143,7 @@ def clean_reviews(
     detect: Detector = detect_language,
 ) -> Path:
     """Build one game's reviews table from its newest download; return its path."""
+    start = time.perf_counter()
     run = newest_complete_run(raw_root, app_id)
     if run is None:
         raise FileNotFoundError(f"no complete review run for app_id {app_id}")
@@ -146,17 +151,27 @@ def clean_reviews(
     table, n_mismatches = apply_text_checks(
         build_table(app_id, reviews, languages), detect
     )
+    summary = {
+        "app_id": app_id,
+        "download": str(run),
+        "languages": list(languages),
+        "reviews_in_download": len(reviews),
+        "reviews_in_languages": len(table) + n_mismatches,
+        "language_mismatches": n_mismatches,
+        "reviews": len(table),
+        "no_usable_text": int(table["no_usable_text"].sum()),
+        "language_detector": f"fast-langdetect {version('fast-langdetect')}, full",
+        "duration_seconds": round(time.perf_counter() - start),
+    }
     logger.info(
         "Run %s: %d reviews, %d in %s; %d left out as language mismatches, "
         "%d kept with no usable text",
         run.name,
-        len(reviews),
-        len(table) + n_mismatches,
-        list(languages),
-        n_mismatches,
-        table["no_usable_text"].sum(),
+        summary["reviews_in_download"],
+        summary["reviews_in_languages"],
+        summary["languages"],
+        summary["language_mismatches"],
+        summary["no_usable_text"],
     )
     output = processed_root / str(app_id) / "reviews.parquet"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    table.to_parquet(output, index=False)
-    return output
+    return write_with_summary(table, output, summary)

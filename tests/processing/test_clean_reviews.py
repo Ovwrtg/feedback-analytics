@@ -7,6 +7,7 @@ from feedback_analytics.processing.clean_reviews import (
     clean_reviews,
     newest_complete_run,
 )
+from feedback_analytics.summary import read_summary
 
 APP_ID = 1
 
@@ -191,3 +192,21 @@ def test_marks_unusable_text_and_leaves_out_language_mismatches(tmp_path):
     assert table.loc["art", "no_usable_text"]
     assert "german" not in table.index
     assert not table.loc["ok", "no_usable_text"]
+
+
+def test_writes_a_summary_with_the_counts(tmp_path):
+    reviews = [
+        make_review("1", review="10/10"),
+        make_review("2", review="dieses spiel macht wirklich sehr viel spass"),
+        make_review("3", review="this game is really a lot of good fun"),
+        make_review("3", updated=50),
+        make_review("4", language="spanish"),
+    ]
+    write_run(tmp_path / "raw", "2026-01-01T000000Z", reviews)
+    clean(tmp_path, detect=lambda text: ("de", 0.9) if "spiel" in text else ("en", 1.0))
+    summary = read_summary(tmp_path / "processed" / str(APP_ID) / "reviews.parquet")
+    assert summary["reviews_in_download"] == 4
+    assert summary["reviews_in_languages"] == 3
+    assert summary["language_mismatches"] == 1
+    assert summary["reviews"] == 2
+    assert summary["no_usable_text"] == 1
