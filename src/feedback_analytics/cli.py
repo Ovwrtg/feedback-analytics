@@ -12,6 +12,7 @@ import httpx
 from feedback_analytics.config import GAMES_FILE, load_games, select_games
 from feedback_analytics.ingest.reviews_download import download_reviews
 from feedback_analytics.processing.clean_reviews import clean_reviews
+from feedback_analytics.processing.segment_reviews import segment_reviews
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -37,6 +38,13 @@ def main(argv: list[str] | None = None) -> None:
         help="turn the newest download into one table per game",
     )
     clean.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
+    segment = commands.add_parser(
+        "segment-reviews",
+        parents=[common],
+        help="split each game's cleaned reviews into sentences",
+    )
+    segment.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
+    segment.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -59,4 +67,10 @@ def main(argv: list[str] | None = None) -> None:
             output = clean_reviews(
                 game.app_id, game.languages, args.raw_dir, args.processed_dir
             )
+            logging.info("Done: %s", output)
+
+    if args.command == "segment-reviews":
+        for game in games:
+            logging.info("Splitting reviews of %s (%d)", game.name, game.app_id)
+            output = segment_reviews(game.app_id, args.processed_dir, args.interim_dir)
             logging.info("Done: %s", output)
