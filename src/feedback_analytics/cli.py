@@ -9,6 +9,8 @@ from pathlib import Path
 
 import httpx
 
+from feedback_analytics.analysis.counting import count_aspects
+from feedback_analytics.api.prototype_data import PROTOTYPE_DATA, write_prototype_data
 from feedback_analytics.aspects.aspect_list import ASPECTS_FILE, load_aspects
 from feedback_analytics.aspects.check import (
     CHECK_FILE,
@@ -86,6 +88,24 @@ def main(argv: list[str] | None = None) -> None:
     tag.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
     tag.add_argument("--keywords-file", type=Path, default=KEYWORDS_FILE)
 
+    count = commands.add_parser(
+        "count-aspects",
+        parents=[common],
+        help="count how many reviews mention each aspect (step 7, first half)",
+    )
+    count.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
+    count.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
+    count.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
+
+    export = commands.add_parser(
+        "export-prototype",
+        parents=[common],
+        help="write the counted games' numbers for the website prototype",
+    )
+    export.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
+    export.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
+    export.add_argument("--output", type=Path, default=PROTOTYPE_DATA)
+
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request
@@ -134,3 +154,18 @@ def main(argv: list[str] | None = None) -> None:
             output = tag_sentences(game.app_id, args.interim_dir, tagger)
             if output:
                 logging.info("Done: %s", output)
+
+    if args.command == "count-aspects":
+        aspects = load_aspects(args.aspects_file)
+        for game in games:
+            logging.info("Counting aspects of %s (%d)", game.name, game.app_id)
+            output = count_aspects(
+                game.app_id, aspects, args.interim_dir, args.processed_dir
+            )
+            if output:
+                logging.info("Done: %s", output)
+
+    if args.command == "export-prototype":
+        aspects = load_aspects(args.aspects_file)
+        output = write_prototype_data(games, aspects, args.processed_dir, args.output)
+        logging.info("Written: %s", output)
