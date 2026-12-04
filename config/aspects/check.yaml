@@ -33,8 +33,10 @@ map_unassigned: 10000
 
 # Not an aspect: lets groups of pure verdicts sort themselves out.
 verdict_description: >-
-  a verdict on the whole game with no reason given, great game, 10/10,
-  recommend it, best game ever, waste of money, don't buy
+  a verdict on the whole game with no reason given: good, great, fun, amazing,
+  peak, masterpiece, addictive, 10/10, recommend it, best game ever, bad,
+  boring, worst, waste of money, don't buy, better or worse than another game,
+  the earlier games or the genre
 
 # How a group is sorted, by the cosine similarity of its centre to each aspect
 # description. Tuned by reading the first report.
