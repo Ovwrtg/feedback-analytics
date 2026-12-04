@@ -9,6 +9,14 @@ from pathlib import Path
 
 import httpx
 
+from feedback_analytics.aspects.aspect_list import ASPECTS_FILE, load_aspects
+from feedback_analytics.aspects.check import (
+    CHECK_FILE,
+    check_aspects,
+    load_check_settings,
+    resort_groups,
+)
+from feedback_analytics.aspects.check_report import write_report
 from feedback_analytics.config import GAMES_FILE, load_games, select_games
 from feedback_analytics.ingest.reviews_download import download_reviews
 from feedback_analytics.processing.clean_reviews import clean_reviews
@@ -46,6 +54,23 @@ def main(argv: list[str] | None = None) -> None:
     segment.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
     segment.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
 
+    check = commands.add_parser(
+        "check-aspects",
+        parents=[common],
+        help="group the sentences of the check's games and compare them with "
+        "the aspect list (step 4); --game is ignored",
+    )
+    check.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
+    check.add_argument("--output-dir", type=Path, default=Path("data/aspect_check"))
+    check.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
+    check.add_argument("--check-file", type=Path, default=Path(CHECK_FILE))
+    check.add_argument(
+        "--compare-only",
+        action="store_true",
+        help="compare the existing groups with the current aspect list and "
+        "cut-offs and rewrite the report, without grouping again (seconds)",
+    )
+
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request
@@ -68,6 +93,17 @@ def main(argv: list[str] | None = None) -> None:
                 game.app_id, game.languages, args.raw_dir, args.processed_dir
             )
             logging.info("Done: %s", output)
+
+    if args.command == "check-aspects":
+        settings = load_check_settings(args.check_file)
+        aspects = load_aspects(args.aspects_file)
+        names = {game.app_id: game.name for game in load_games(args.games_file)}
+        if args.compare_only:
+            resort_groups(settings, aspects, args.output_dir)
+        else:
+            check_aspects(settings, aspects, args.interim_dir, args.output_dir)
+        logging.info("Report: %s", write_report(args.output_dir, aspects, names))
+        return
 
     if args.command == "segment-reviews":
         for game in games:

@@ -1,0 +1,432 @@
+"""Step 4's check: group the sentences of several games, compare the groups
+with the aspect list (D4).
+
+The list is written by hand; this shows where it misses what players say. A
+sample of each game's sentences is embedded (one vector per sentence, close
+vectors for close meanings), all games are grouped together, and each group's
+centre is compared with every aspect description:
+
+- **gap**: close to no aspect. Something the list has no place for.
+- **split**: about as close to two aspects. Players don't keep them apart.
+- **verdict**: closest to "great game, 10/10": belongs to no aspect.
+- **covered**: clearly closest to one aspect.
+
+The groups are evidence read once by a person, never aspects themselves (D17).
+Reads ``<interim_root>/<app_id>/sentences.parquet`` of each game and writes to
+``<output_dir>``: the sample and its vectors (reused while the sample settings
+stay the same), the groups, and a report page.
+"""
+
+import logging
+import time
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import yaml
+
+from feedback_analytics.aspects.aspect_list import Aspect, finest
+from feedback_analytics.summary import read_summary, summary_path, write_with_summary
+
+CHECK_FILE = Path("config/aspects/check.yaml")
+VERDICT = "verdict"  # stands in for an aspect id in the comparison
+UNASSIGNED = -1  # the group of sentences that joined no group
+N_CENTRAL_EXAMPLES = 5
+N_RANDOM_EXAMPLES = 3
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class CheckSettings:
+    games: tuple[int, ...]
+    sample_per_game: int
+    seed: int
+    embedding_model: str
+    min_group_size: int
+    map_sentences: int
+    verdict_description: str
+    gap_below: float
+    split_within: float
+    verdict_margin: float
+
+    def sample_key(self) -> dict:
+        """The settings the sample and its vectors depend on."""
+        keys = ("games", "sample_per_game", "seed", "embedding_model")
+        return {key: asdict(self)[key] for key in keys} | {"games": list(self.games)}
+
+
+def load_check_settings(path: Path = CHECK_FILE) -> CheckSettings:
+    data = yaml.safe_load(path.read_text())
+    return CheckSettings(
+        games=tuple(int(app_id) for app_id in data["games"]),
+        sample_per_game=int(data["sample_per_game"]),
+        seed=int(data["seed"]),
+        embedding_model=data["embedding_model"],
+        min_group_size=int(data["min_group_size"]),
+        map_sentences=int(data["map_sentences"]),
+        verdict_description=data["verdict_description"],
+        gap_below=float(data["gap_below"]),
+        split_within=float(data["split_within"]),
+        verdict_margin=float(data["verdict_margin"]),
+    )
+
+
+# Sampling -------------------------------------------------------------------
+
+
+def distinct_wordings(sentences: pd.DataFrame) -> pd.DataFrame:
+    """One row per different wording of one game's sentences.
+
+    Case and spaces at the ends are ignored. ``sentence`` is the first spelling
+    seen; ``times_written`` is how many sentences had that wording.
+    """
+    key = sentences["sentence"].str.strip().str.lower()
+    wordings = sentences.groupby(key, sort=False).agg(
+        app_id=("app_id", "first"),
+        sentence=("sentence", "first"),
+        times_written=("sentence", "size"),
+    )
+    return wordings.reset_index(drop=True)
+
+
+def sample_wordings(sentences: pd.DataFrame, per_game: int, seed: int) -> pd.DataFrame:
+    """Up to ``per_game`` distinct wordings drawn at random from each game."""
+    samples = []
+    for _, game in sentences.groupby("app_id", sort=False):
+        wordings = distinct_wordings(game)
+        samples.append(
+            wordings.sample(n=min(per_game, len(wordings)), random_state=seed)
+        )
+    return pd.concat(samples, ignore_index=True)
+
+
+# Comparing groups with the list ----------------------------------------------
+
+
+def group_centres(
+    embeddings: np.ndarray, groups: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """The ids of the groups (unassigned left out) and each one's centre.
+
+    A centre is the mean of its sentences' vectors scaled to length 1, so its
+    dot product with another unit vector is their cosine similarity.
+    """
+    ids = np.unique(groups[groups != UNASSIGNED])
+    centres = np.stack([embeddings[groups == i].mean(axis=0) for i in ids])
+    centres /= np.linalg.norm(centres, axis=1, keepdims=True)
+    return ids, centres
+
+
+def sort_groups(
+    similarity: pd.DataFrame,
+    aspects: list[Aspect],
+    gap_below: float,
+    split_within: float,
+    verdict_margin: float,
+) -> pd.DataFrame:
+    """Sort each group by its similarity to each aspect (one column per aspect
+    id, plus ``verdict``; one row per group).
+
+    Returns the nearest and second nearest aspect and the group's kind:
+
+    - gap: close to nothing, the verdict included;
+    - verdict: closer to the verdict than to any aspect by over ``verdict_margin``;
+    - near_verdict: nearest the verdict, but an aspect almost as near. Kept
+      apart because "X game" sentences sound like verdicts whatever X is;
+    - split: two aspects within ``split_within`` of each other;
+    - covered: clearly nearest one aspect.
+    """
+    big_aspect = {aspect.id: aspect.big_aspect for aspect in aspects}
+    aspect_ids = [aspect.id for aspect in aspects]
+    rows = []
+    for group, sims in similarity.iterrows():
+        ranked = sims[aspect_ids].sort_values(ascending=False)
+        first, second = ranked.index[:2]
+        verdict_lead = sims[VERDICT] - ranked.iloc[0]
+        if sims.max() < gap_below:
+            kind = "gap"
+        elif verdict_lead > verdict_margin:
+            kind = "verdict"
+        elif verdict_lead > 0:
+            kind = "near_verdict"
+        elif ranked.iloc[0] - ranked.iloc[1] <= split_within:
+            kind = "split"
+        else:
+            kind = "covered"
+        rows.append(
+            {
+                "group": group,
+                "kind": kind,
+                "nearest": first,
+                "nearest_similarity": ranked.iloc[0],
+                "second": second,
+                "second_similarity": ranked.iloc[1],
+                "verdict_similarity": sims[VERDICT],
+                "same_big_aspect": big_aspect[first] == big_aspect[second],
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def pick_examples(
+    sentences: pd.Series,
+    embeddings: np.ndarray,
+    centre: np.ndarray,
+    rng: np.random.Generator,
+) -> list[str]:
+    """The sentences closest to a group's centre, then a few at random.
+
+    The central ones show what the group is about; the random ones show how
+    loosely it holds together.
+    """
+    order = np.argsort(-(embeddings @ centre))
+    central = order[:N_CENTRAL_EXAMPLES]
+    rest = order[N_CENTRAL_EXAMPLES:]
+    chosen = rng.choice(rest, size=min(N_RANDOM_EXAMPLES, len(rest)), replace=False)
+    return [sentences.iloc[i] for i in [*central, *chosen]]
+
+
+# The run ----------------------------------------------------------------------
+
+
+def load_sentences(interim_root: Path, games: tuple[int, ...]) -> pd.DataFrame:
+    tables = [
+        pd.read_parquet(
+            interim_root / str(app_id) / "sentences.parquet",
+            columns=["app_id", "sentence"],
+        )
+        for app_id in games
+    ]
+    return pd.concat(tables, ignore_index=True)
+
+
+def embed(texts: list[str], model_name: str) -> np.ndarray:
+    """One unit-length vector per text, computed on the GPU if there is one."""
+    from sentence_transformers import SentenceTransformer
+
+    model = SentenceTransformer(model_name)
+    if model.device.type == "cuda":
+        model.half()  # half precision: twice as fast, same groups
+    vectors = model.encode(
+        texts, batch_size=256, normalize_embeddings=True, convert_to_numpy=True
+    )
+    return vectors.astype(np.float32)
+
+
+def sample_and_embed(
+    settings: CheckSettings, interim_root: Path, output_dir: Path
+) -> tuple[pd.DataFrame, np.ndarray]:
+    """The sample and its vectors, reused from disk if made with these settings."""
+    sample_file = output_dir / "sample.parquet"
+    vectors_file = output_dir / "sample_embeddings.npy"
+    if summary_path(sample_file).exists() and vectors_file.exists():
+        if read_summary(sample_file)["settings"] == settings.sample_key():
+            logger.info("Reusing the sample and its vectors in %s", output_dir)
+            return pd.read_parquet(sample_file), np.load(vectors_file)
+
+    start = time.perf_counter()
+    sentences = load_sentences(interim_root, settings.games)
+    sample = sample_wordings(sentences, settings.sample_per_game, settings.seed)
+    logger.info("Embedding %d sentences with %s", len(sample), settings.embedding_model)
+    vectors = embed(sample["sentence"].tolist(), settings.embedding_model)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    np.save(vectors_file, vectors)
+    write_with_summary(
+        sample,
+        sample_file,
+        {
+            "settings": settings.sample_key(),
+            "sentences_read": len(sentences),
+            "sample": len(sample),
+            "sample_per_game": sample["app_id"].value_counts().sort_index().to_dict(),
+            "duration_seconds": round(time.perf_counter() - start),
+        },
+    )
+    return sample, vectors
+
+
+def find_groups(
+    texts: list[str], vectors: np.ndarray, settings: CheckSettings
+) -> tuple[np.ndarray, dict[int, list[str]]]:
+    """Each sentence's group (-1 for none) and each group's top words.
+
+    BERTopic: UMAP squeezes the vectors to 5 dimensions, HDBSCAN finds the
+    dense groups in them, and c-TF-IDF picks the words most typical of each.
+    """
+    from bertopic import BERTopic
+    from hdbscan import HDBSCAN
+    from sklearn.feature_extraction.text import CountVectorizer
+    from umap import UMAP
+
+    model = BERTopic(
+        umap_model=UMAP(
+            n_neighbors=15,
+            n_components=5,
+            min_dist=0.0,
+            metric="cosine",
+            random_state=settings.seed,
+            low_memory=True,
+            compatibility_layout=True,
+        ),
+        hdbscan_model=HDBSCAN(
+            min_cluster_size=settings.min_group_size,
+            metric="euclidean",
+            cluster_selection_method="eom",
+        ),
+        vectorizer_model=CountVectorizer(
+            stop_words="english", ngram_range=(1, 2), min_df=5
+        ),
+        top_n_words=10,
+        verbose=True,
+    )
+    groups, _ = model.fit_transform(texts, vectors)
+    groups = np.asarray(groups)
+    top_words = {
+        int(group): [word for word, _ in model.get_topic(group)]
+        for group in np.unique(groups)
+        if group != UNASSIGNED
+    }
+    return groups, top_words
+
+
+def draw_map(vectors: np.ndarray, settings: CheckSettings) -> np.ndarray:
+    """2D positions for a random part of the sample (NaN for the rest).
+
+    A picture only: close points are close in meaning, but the real grouping
+    happens in more dimensions.
+    """
+    from umap import UMAP
+
+    rng = np.random.default_rng(settings.seed)
+    n = min(settings.map_sentences, len(vectors))
+    rows = rng.choice(len(vectors), size=n, replace=False)
+    positions = np.full((len(vectors), 2), np.nan, dtype=np.float32)
+    positions[rows] = UMAP(
+        n_neighbors=15,
+        n_components=2,
+        min_dist=0.1,
+        metric="cosine",
+        random_state=settings.seed,
+        low_memory=True,
+        compatibility_layout=True,
+    ).fit_transform(vectors[rows])
+    return positions
+
+
+def check_aspects(
+    settings: CheckSettings,
+    aspects: list[Aspect],
+    interim_root: Path,
+    output_dir: Path,
+) -> Path:
+    """Run the check; return the path of the groups table."""
+    start = time.perf_counter()
+    sample, vectors = sample_and_embed(settings, interim_root, output_dir)
+    texts = sample["sentence"].tolist()
+
+    logger.info("Grouping %d sentences", len(sample))
+    groups, top_words = find_groups(texts, vectors, settings)
+    sample["group"] = groups
+    logger.info("Drawing the map")
+    positions = draw_map(vectors, settings)
+    sample["map_x"], sample["map_y"] = positions[:, 0], positions[:, 1]
+
+    ids, centres = group_centres(vectors, groups)
+    compared, similarity, table = compare_with_list(ids, centres, aspects, settings)
+
+    rng = np.random.default_rng(settings.seed)
+    members = {i: np.flatnonzero(groups == i) for i in ids}
+    table["sentences"] = [len(members[i]) for i in table["group"]]
+    table["times_written"] = [
+        int(sample["times_written"].iloc[members[i]].sum()) for i in table["group"]
+    ]
+    table["top_words"] = [top_words[i] for i in table["group"]]
+    table["examples"] = [
+        pick_examples(
+            sample["sentence"].iloc[members[i]], vectors[members[i]], centre, rng
+        )
+        for i, centre in zip(ids, centres, strict=True)
+    ]
+
+    sample.to_parquet(output_dir / "sentences.parquet", index=False)
+    return save_groups(table, similarity, compared, settings, output_dir, start)
+
+
+def compare_with_list(
+    ids: np.ndarray,
+    centres: np.ndarray,
+    aspects: list[Aspect],
+    settings: CheckSettings,
+) -> tuple[list[Aspect], pd.DataFrame, pd.DataFrame]:
+    """The aspects compared, each group's similarity to them, and the sorting."""
+    compared = finest(aspects)
+    description_vectors = embed(
+        [aspect.description for aspect in compared] + [settings.verdict_description],
+        settings.embedding_model,
+    )
+    similarity = pd.DataFrame(
+        centres @ description_vectors.T,
+        index=ids,
+        columns=[aspect.id for aspect in compared] + [VERDICT],
+    )
+    table = sort_groups(
+        similarity,
+        compared,
+        settings.gap_below,
+        settings.split_within,
+        settings.verdict_margin,
+    )
+    return compared, similarity, table
+
+
+def save_groups(
+    table: pd.DataFrame,
+    similarity: pd.DataFrame,
+    compared: list[Aspect],
+    settings: CheckSettings,
+    output_dir: Path,
+    start: float,
+) -> Path:
+    output = output_dir / "groups.parquet"
+    summary = {
+        "settings": asdict(settings) | {"games": list(settings.games)},
+        "aspects_compared": [aspect.id for aspect in compared],
+        "groups": len(table),
+        "kinds": table["kind"].value_counts().to_dict(),
+        "duration_seconds": round(time.perf_counter() - start),
+    }
+    groups = pd.read_parquet(output_dir / "sentences.parquet", columns=["group"])
+    summary["sentences"] = len(groups)
+    summary["unassigned_share"] = round(
+        float((groups["group"] == UNASSIGNED).mean()), 3
+    )
+    similarity.to_parquet(output_dir / "similarity.parquet")
+    write_with_summary(table, output, summary)
+    logger.info(
+        "%d groups (%s), %.0f%% of sentences unassigned",
+        summary["groups"],
+        ", ".join(f"{n} {kind}" for kind, n in summary["kinds"].items()),
+        100 * summary["unassigned_share"],
+    )
+    return output
+
+
+def resort_groups(
+    settings: CheckSettings, aspects: list[Aspect], output_dir: Path
+) -> Path:
+    """Compare the saved groups with the current aspect list and cut-offs.
+
+    Takes seconds: for trying a new description or cut-off without grouping
+    again. Top words and examples are kept from the grouping run.
+    """
+    start = time.perf_counter()
+    sample = pd.read_parquet(output_dir / "sentences.parquet", columns=["group"])
+    vectors = np.load(output_dir / "sample_embeddings.npy")
+    ids, centres = group_centres(vectors, sample["group"].to_numpy())
+    compared, similarity, table = compare_with_list(ids, centres, aspects, settings)
+    kept = pd.read_parquet(output_dir / "groups.parquet").set_index("group")
+    for column in ["sentences", "times_written", "top_words", "examples"]:
+        table[column] = table["group"].map(kept[column]).to_list()
+    return save_groups(table, similarity, compared, settings, output_dir, start)

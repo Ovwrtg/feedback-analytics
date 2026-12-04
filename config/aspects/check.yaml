@@ -1,0 +1,36 @@
+# Settings of step 4's check (D4): group a sample of the sentences of several
+# games and compare each group with the aspect list in aspects.yaml.
+
+# The ten games picked for genre spread (games.yaml has their names).
+games: [2183900, 2050650, 367520, 289070, 2357570, 892970, 1174180, 1091500,
+        413150, 1245620]
+
+# Distinct wordings drawn from each game: every different sentence once
+# (ignoring case and spaces at the ends), with how often it was written. The
+# same number from every game, so the biggest games don't drown the others.
+sample_per_game: 30000
+
+# Fixed, so the same data gives the same groups (D17).
+seed: 42
+
+embedding_model: all-mpnet-base-v2
+
+# Groups smaller than this many sentences aren't formed; their sentences stay
+# unassigned. Sets how many groups there are to read.
+min_group_size: 150
+
+# The picture of the groups is drawn from this many sentences of the sample.
+map_sentences: 100000
+
+# Not an aspect: lets groups of pure verdicts sort themselves out.
+verdict_description: >-
+  a verdict on the whole game with no reason given, great game, 10/10,
+  recommend it, best game ever, waste of money, don't buy
+
+# How a group is sorted, by the cosine similarity of its centre to each aspect
+# description. Tuned by reading the first report.
+gap_below: 0.35     # nearest aspect less similar than this: a gap
+split_within: 0.03  # second nearest at most this much less similar: a split
+# A verdict only when the verdict is nearer than any aspect by more than this;
+# nearest but by less, the group is "near the verdict" and is read in full.
+verdict_margin: 0.10
