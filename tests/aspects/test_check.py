@@ -5,12 +5,14 @@ import pytest
 from feedback_analytics.aspects.aspect_list import Aspect
 from feedback_analytics.aspects.check import (
     VERDICT,
+    agreement,
     distinct_wordings,
     group_centres,
     load_check_settings,
     pick_examples,
     sample_wordings,
     sort_groups,
+    tightness,
 )
 
 ASPECTS = [
@@ -122,9 +124,29 @@ def test_examples_are_the_most_central_then_random_ones():
     assert set(examples[5:]) <= {"s5", "s6", "s7", "s8", "s9"}
 
 
-@pytest.mark.parametrize("key", ["gap_below", "split_within", "min_group_size"])
+@pytest.mark.parametrize("key", ["gap_below", "split_within", "min_group_share"])
 def test_real_check_settings_load(key):
     # Guards config/aspects/check.yaml itself against typos
     settings = load_check_settings()
     assert len(settings.games) == 10
     assert getattr(settings, key) > 0
+
+
+def test_minimum_group_size_follows_the_sample():
+    settings = load_check_settings()
+    share = settings.min_group_share
+    assert settings.min_group_size(300_000) == round(share * 300_000)
+    assert settings.min_group_size(10) == 2  # never below two
+
+
+def test_tightness_is_one_for_groups_of_identical_sentences():
+    vectors = np.array([[1, 0], [1, 0], [0, 1], [0, 1], [0.6, 0.8]])
+    assert tightness(vectors, np.array([0, 0, 1, 1, -1])) == pytest.approx(1)
+    assert tightness(vectors, np.array([0, 0, 0, 0, -1])) == pytest.approx(0.7071, 1e-3)
+
+
+def test_agreement_ignores_sentences_either_grouping_left_out():
+    pytest.importorskip("sklearn")
+    first = np.array([0, 0, 1, 1, -1, 2])
+    same_with_other_numbers = np.array([5, 5, 7, 7, 3, -1])
+    assert agreement(first, same_with_other_numbers) == pytest.approx(1)

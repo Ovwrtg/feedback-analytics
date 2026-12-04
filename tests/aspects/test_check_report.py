@@ -37,6 +37,8 @@ def report(groups):
             "games": [1, 2],
             "gap_below": 0.35,
             "split_within": 0.03,
+            "verdict_margin": 0.10,
+            "map_per_group": 100,
         },
         "aspects_compared": ["combat", "graphics"],
         "sentences": 4,
@@ -81,5 +83,19 @@ def test_games_below_the_share_are_left_out():
 
 def test_groups_near_the_verdict_get_cards_of_their_own():
     page = report([group(0, "near_verdict")])
-    section = page[page.index("<h2>Near the verdict") : page.index("Aspects no group")]
+    section = page[
+        page.index("<h2>Near the general verdict") : page.index("Aspects no group")
+    ]
     assert "Group 0 ·" in section
+
+
+def test_every_group_gets_a_decision_box():
+    page = report([group(0, "covered"), group(1, "gap"), group(2, "verdict")])
+    for number in range(3):
+        assert f'class="decision" data-group="{number}"' in page
+
+
+def test_page_data_cannot_close_the_script():
+    page = report([group(0, "gap")])
+    script = page[page.index("const RUN") :]
+    assert "</script>" not in script[: script.index(";")]

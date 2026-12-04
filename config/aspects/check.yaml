@@ -15,12 +15,20 @@ seed: 42
 
 embedding_model: all-mpnet-base-v2
 
-# Groups smaller than this many sentences aren't formed; their sentences stay
-# unassigned. Sets how many groups there are to read.
-min_group_size: 150
+# The fewest sentences a group can have, as a share of the sample (0.0005 is
+# 1 in 2,000: 150 sentences in a sample of 300,000). Sets how many groups
+# there are to read. Chosen by comparing settings in notebook 04.
+min_group_share: 0.0005
 
-# The picture of the groups is drawn from this many sentences of the sample.
-map_sentences: 100000
+# How many close neighbours a sentence needs to count as being in a dense spot
+# (HDBSCAN's min_samples). null: the same as the minimum group size, which is
+# strict. Lower leaves fewer sentences unassigned, with looser groups.
+strictness: null
+
+# The map draws this many sentences from every group, so big groups don't
+# hide small ones, plus this many of the unassigned ones (hidden at first).
+map_per_group: 100
+map_unassigned: 10000
 
 # Not an aspect: lets groups of pure verdicts sort themselves out.
 verdict_description: >-
