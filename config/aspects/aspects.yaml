@@ -1,14 +1,16 @@
-# DRAFT (2026-12-04), not frozen. The aspect list shared by every game (D4, D8).
+# FROZEN on 2026-12-04, after step 4's check (D4). The aspect list shared by
+# every game (D4, D8). Changing it is a deliberate, logged decision.
 #
 # Two levels. The game page shows the big aspects; opening one shows its
 # parts. Sentences are tagged with parts, or with a big aspect alone when they
-# name no part ("bad multiplayer", "great gameplay"). A big aspect counts a review once if the
-# review mentions it or any of its parts, and its score comes from all of them
-# (D7). An aspect without parts is tagged directly.
+# name no part ("bad multiplayer", "great gameplay"). A big aspect counts a
+# review once if the review mentions it or any of its parts, and its score
+# comes from all of them (D7). An aspect without parts is tagged directly.
 #
-# Step 4 checks this list against the downloaded games: anything players talk
-# about that has no place here, and parts that players don't keep apart. Then
-# the list is frozen.
+# Step 4 checked this list against ten games of different genres (two samples,
+# 300,000 and 500,000 sentences): nothing players talk about across games was
+# missing. Names specific to one game (characters, places, mechanics) are left
+# to the tagger, not added here.
 #
 # id:          short and fixed; code and results refer to it, never rename.
 # name:        what the website shows.
