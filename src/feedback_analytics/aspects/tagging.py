@@ -165,8 +165,17 @@ class Tagger:
         }
 
 
-def tag_table(sentences: pd.DataFrame, tagger: Tagger) -> pd.DataFrame:
-    """One row per (sentence, aspect) for every aspect a sentence talks about."""
+def tag_table(
+    sentences: pd.DataFrame,
+    tagger: Tagger,
+    doubtful: frozenset[str] = frozenset(),
+) -> pd.DataFrame:
+    """One row per (sentence, aspect) for every aspect a sentence talks about.
+
+    `doubtful_sense` is true when every keyword that found the aspect means
+    something else in this game (`doubtful`, from the word-sense check). Such
+    rows are kept, and left out of the counts by default (D16).
+    """
     rows = []
     keys = sentences[["app_id", "recommendationid", "sentence_index"]].itertuples(
         index=False
@@ -180,6 +189,7 @@ def tag_table(sentences: pd.DataFrame, tagger: Tagger) -> pd.DataFrame:
                     tagger.aspects[aspect_id].big_aspect,
                     [keyword for keyword, _ in hits],
                     [text for _, text in hits],
+                    all(keyword in doubtful for keyword, _ in hits),
                 )
             )
     columns = [
@@ -190,6 +200,7 @@ def tag_table(sentences: pd.DataFrame, tagger: Tagger) -> pd.DataFrame:
         "big_aspect",
         "keywords",
         "terms",
+        "doubtful_sense",
     ]
     tags = pd.DataFrame(rows, columns=columns)
     return tags.astype(
@@ -199,20 +210,27 @@ def tag_table(sentences: pd.DataFrame, tagger: Tagger) -> pd.DataFrame:
             "sentence_index": "int64",
             "aspect": "str",
             "big_aspect": "str",
+            "doubtful_sense": "bool",
         }
     )
 
 
-def tag_sentences(app_id: int, interim_root: Path, tagger: Tagger) -> Path | None:
+def tag_sentences(
+    app_id: int,
+    interim_root: Path,
+    tagger: Tagger,
+    doubtful: frozenset[str] = frozenset(),
+) -> Path | None:
     """Tag one game's sentences; return the table's path, or None if the game
-    hasn't been split yet (its sentences have no summary)."""
+    hasn't been split yet (its sentences have no summary). `doubtful`: the
+    game's keywords the word-sense check flagged."""
     start = time.perf_counter()
     source = interim_root / str(app_id) / "sentences.parquet"
     if not summary_path(source).exists():
         logger.warning("No finished sentences for %d, skipped", app_id)
         return None
     sentences = pd.read_parquet(source)
-    tags = tag_table(sentences, tagger)
+    tags = tag_table(sentences, tagger, doubtful)
     n_tagged = tags[["recommendationid", "sentence_index"]].drop_duplicates()
     summary = {
         "app_id": app_id,
@@ -223,6 +241,8 @@ def tag_sentences(app_id: int, interim_root: Path, tagger: Tagger) -> Path | Non
         "reviews_tagged": int(tags["recommendationid"].nunique()),
         "tags": len(tags),
         "tags_per_aspect": tags["aspect"].value_counts().to_dict(),
+        "doubtful_keywords": sorted(doubtful),
+        "tags_doubtful": int(tags["doubtful_sense"].sum()),
         "tagger": f"keywords {tagger.keywords.source_hash}",
         "duration_seconds": round(time.perf_counter() - start),
     }

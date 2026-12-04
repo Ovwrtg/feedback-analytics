@@ -212,15 +212,24 @@ def load_sentences(interim_root: Path, games: tuple[int, ...]) -> pd.DataFrame:
     return pd.concat(tables, ignore_index=True)
 
 
-def embed(texts: list[str], model_name: str) -> np.ndarray:
-    """One unit-length vector per text, computed on the GPU if there is one."""
+def embed(
+    texts: list[str],
+    model_name: str,
+    *,
+    batch_size: int = 256,
+    max_tokens: int | None = None,
+) -> np.ndarray:
+    """One unit-length vector per text, computed on the GPU if there is one.
+    `max_tokens` cuts long texts shorter than the model's own limit."""
     from sentence_transformers import SentenceTransformer
 
     model = SentenceTransformer(model_name)
+    if max_tokens is not None:
+        model.max_seq_length = max_tokens
     if model.device.type == "cuda":
         model.half()  # half precision: twice as fast, same groups
     vectors = model.encode(
-        texts, batch_size=256, normalize_embeddings=True, convert_to_numpy=True
+        texts, batch_size=batch_size, normalize_embeddings=True, convert_to_numpy=True
     )
     return vectors.astype(np.float32)
 

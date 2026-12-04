@@ -11,7 +11,9 @@ Reads ``<interim_root>/<app_id>/tags.parquet`` and the cleaned reviews in
   it and their share of all reviews (the mention rate).
 
 "All reviews" are those with usable text: a review without any can't mention
-an aspect. Scores (step 6) are added to these tables once they exist.
+an aspect. Tags whose keyword means something else in this game (flagged by the
+word-sense check) are left out unless `keep_doubtful` is set. Scores (step 6)
+are added to these tables once they exist.
 """
 
 import logging
@@ -69,7 +71,12 @@ def mention_rates(
 
 
 def count_aspects(
-    app_id: int, aspects: list[Aspect], interim_root: Path, processed_root: Path
+    app_id: int,
+    aspects: list[Aspect],
+    interim_root: Path,
+    processed_root: Path,
+    *,
+    keep_doubtful: bool = False,
 ) -> Path | None:
     """Count one game's aspect mentions; return the aspects table's path, or
     None if the game hasn't been tagged yet."""
@@ -79,6 +86,10 @@ def count_aspects(
         logger.warning("No tags for %d, skipped", app_id)
         return None
     tags = pd.read_parquet(tags_file)
+    doubtful = tags["doubtful_sense"] if "doubtful_sense" in tags else None
+    n_doubtful = 0 if doubtful is None else int(doubtful.sum())
+    if doubtful is not None and not keep_doubtful:
+        tags = tags[~doubtful]
     reviews = pd.read_parquet(
         processed_root / str(app_id) / "reviews.parquet",
         columns=["recommendationid", "voted_up", "no_usable_text"],
@@ -91,6 +102,8 @@ def count_aspects(
         "app_id": app_id,
         "reviews": len(reviews),
         "tagger": read_summary(tags_file)["tagger"],
+        "doubtful_tags": n_doubtful,
+        "doubtful_tags_kept": keep_doubtful,
     }
     write_with_summary(
         per_review,

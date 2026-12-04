@@ -102,3 +102,22 @@ def test_count_aspects_uses_reviews_with_text_only(tmp_path):
         pd.read_parquet(output).set_index("aspect").loc["music", "mention_rate"] == 0.5
     )
     assert (processed / "1" / "review_aspects.parquet").exists()
+
+
+def test_doubtful_tags_are_left_out_unless_kept(tmp_path):
+    interim, processed = tmp_path / "interim", tmp_path / "processed"
+    table = tags([("r1", 0, "music", "sound"), ("r2", 0, "music", "sound")])
+    table["doubtful_sense"] = [False, True]
+    write_with_summary(table, interim / "1" / "tags.parquet", {"tagger": "k"})
+    reviews = pd.DataFrame(
+        {"recommendationid": ["r1", "r2"], "voted_up": True, "no_usable_text": False}
+    )
+    (processed / "1").mkdir(parents=True)
+    reviews.to_parquet(processed / "1" / "reviews.parquet")
+
+    def music_reviews(**options):
+        output = count_aspects(1, ASPECTS, interim, processed, **options)
+        return pd.read_parquet(output).set_index("aspect").loc["music", "reviews"]
+
+    assert music_reviews() == 1
+    assert music_reviews(keep_doubtful=True) == 2

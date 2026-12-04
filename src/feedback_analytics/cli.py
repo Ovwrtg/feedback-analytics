@@ -19,6 +19,13 @@ from feedback_analytics.aspects.check import (
     resort_groups,
 )
 from feedback_analytics.aspects.check_report import write_report
+from feedback_analytics.aspects.senses import (
+    SENSES_FILE,
+    SENSES_OUTPUT,
+    check_senses,
+    load_doubtful,
+    load_senses_settings,
+)
 from feedback_analytics.aspects.tagging import (
     KEYWORDS_FILE,
     Tagger,
@@ -87,6 +94,23 @@ def main(argv: list[str] | None = None) -> None:
     tag.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
     tag.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
     tag.add_argument("--keywords-file", type=Path, default=KEYWORDS_FILE)
+    tag.add_argument(
+        "--senses",
+        type=Path,
+        default=SENSES_OUTPUT / "senses.parquet",
+        help="the word-sense check's verdicts; tags are flagged if it exists",
+    )
+
+    senses = commands.add_parser(
+        "check-senses",
+        parents=[common],
+        help="find keywords that mean something else in one game (step 5)",
+    )
+    senses.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
+    senses.add_argument("--output-dir", type=Path, default=SENSES_OUTPUT)
+    senses.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
+    senses.add_argument("--keywords-file", type=Path, default=KEYWORDS_FILE)
+    senses.add_argument("--settings-file", type=Path, default=SENSES_FILE)
 
     count = commands.add_parser(
         "count-aspects",
@@ -96,6 +120,11 @@ def main(argv: list[str] | None = None) -> None:
     count.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
     count.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
     count.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
+    count.add_argument(
+        "--keep-doubtful",
+        action="store_true",
+        help="also count tags the word-sense check flagged",
+    )
 
     export = commands.add_parser(
         "export-prototype",
@@ -149,9 +178,15 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "tag-sentences":
         aspects = load_aspects(args.aspects_file)
         tagger = Tagger(aspects, load_keywords(aspects, args.keywords_file))
+        doubtful = load_doubtful(args.senses)
         for game in games:
             logging.info("Tagging sentences of %s (%d)", game.name, game.app_id)
-            output = tag_sentences(game.app_id, args.interim_dir, tagger)
+            output = tag_sentences(
+                game.app_id,
+                args.interim_dir,
+                tagger,
+                doubtful.get(game.app_id, frozenset()),
+            )
             if output:
                 logging.info("Done: %s", output)
 
@@ -160,7 +195,11 @@ def main(argv: list[str] | None = None) -> None:
         for game in games:
             logging.info("Counting aspects of %s (%d)", game.name, game.app_id)
             output = count_aspects(
-                game.app_id, aspects, args.interim_dir, args.processed_dir
+                game.app_id,
+                aspects,
+                args.interim_dir,
+                args.processed_dir,
+                keep_doubtful=args.keep_doubtful,
             )
             if output:
                 logging.info("Done: %s", output)
@@ -168,4 +207,16 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "export-prototype":
         aspects = load_aspects(args.aspects_file)
         output = write_prototype_data(games, aspects, args.processed_dir, args.output)
+        logging.info("Written: %s", output)
+
+    if args.command == "check-senses":
+        aspects = load_aspects(args.aspects_file)
+        keywords = load_keywords(aspects, args.keywords_file)
+        output = check_senses(
+            [game.app_id for game in games],
+            args.interim_dir,
+            args.output_dir,
+            load_senses_settings(args.settings_file),
+            keywords.aspect_of,
+        )
         logging.info("Written: %s", output)

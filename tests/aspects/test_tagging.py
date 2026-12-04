@@ -176,3 +176,9 @@ def test_tag_sentences_writes_tags_and_summary(tagger, tmp_path):
 
 def test_a_game_not_split_yet_is_skipped(tagger, tmp_path):
     assert tag_sentences(2, tmp_path, tagger) is None
+
+
+def test_a_tag_is_doubtful_only_if_all_its_keywords_are(tagger):
+    table = sentences(["Bosses everywhere", "The boss and the bosses", "Great music"])
+    tags = tag_table(table, tagger, doubtful=frozenset({"bosses"}))
+    assert list(tags["doubtful_sense"]) == [True, False, False]

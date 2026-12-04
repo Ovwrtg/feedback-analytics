@@ -1,0 +1,33 @@
+# Settings of step 5's word-sense check (D21): per game, a keyword whose
+# sentences are about something else than the same keyword's sentences in the
+# other games is flagged, and its tags are left out of the counts by default.
+# Example: Euro Truck Simulator's "crashed" is crashing your truck, not the game.
+#
+# It can only see a meaning the sentence shows. When only the game shows it
+# (Hollow Knight's "too many bugs" are insects), it can't: that waits for
+# per-game hints (M5).
+
+embedding_model: all-mpnet-base-v2
+
+# Sentences drawn from each game for each keyword (each sentence once), with a
+# fixed seed (D17). Keywords a game uses fewer times aren't judged for it.
+per_keyword: 100
+min_uses: 50
+seed: 0
+
+# A keyword is only judged in a game when at least this many other games use
+# it often enough to compare with.
+min_other_games: 4
+
+# Each sentence is read up to this many tokens; the batch size keeps the GPU
+# within its memory while other programs use some of it.
+max_tokens: 128
+batch_size: 128
+
+# How a game's sentences with a keyword compare with the other games': the
+# similarity of their average meanings, minus the keyword's usual similarity
+# between games (some words vary more than others). At or below this: flagged.
+# Chosen by reading the flagged words (2026-12-04): at -0.15 most flags are
+# another meaning (a build queue, a truck crash, "puzzle FPS"); above it most
+# are the same meaning in a different game.
+doubtful_below: -0.15
