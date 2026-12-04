@@ -41,6 +41,7 @@ DECISIONS = {
     "fits": "Fits an aspect →",
     "missing": "Missing from the list",
     "own_topic": "This game's own topic",
+    "verdict": "General verdict: no aspect",
     "nonsense": "Nonsense / ignore",
     "unsure": "Not sure",
 }
