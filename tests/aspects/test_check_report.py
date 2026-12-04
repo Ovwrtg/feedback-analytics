@@ -4,7 +4,7 @@ from feedback_analytics.aspects.aspect_list import Aspect
 from feedback_analytics.aspects.check_report import build_report, describe_games
 
 ASPECTS = [
-    Aspect("gameplay", "Gameplay", "how it plays", "gameplay", has_parts=True),
+    Aspect("gameplay", "Gameplay", "how it plays", "gameplay", has_sub_aspects=True),
     Aspect("combat", "Combat", "fighting", "gameplay"),
     Aspect("graphics", "Graphics", "visuals", "graphics"),
 ]

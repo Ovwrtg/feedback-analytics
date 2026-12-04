@@ -7,7 +7,7 @@ aspects:
   - id: gameplay
     name: Gameplay
     description: how it plays
-    parts:
+    sub_aspects:
       - id: combat
         name: Combat
         description: fighting
@@ -27,7 +27,7 @@ def aspects(tmp_path):
     return load_aspects(path)
 
 
-def test_big_aspects_are_followed_by_their_parts(aspects):
+def test_big_aspects_are_followed_by_their_sub_aspects(aspects):
     assert [a.id for a in aspects] == ["gameplay", "combat", "controls", "graphics"]
     assert [a.big_aspect for a in aspects] == [
         "gameplay",
@@ -35,10 +35,10 @@ def test_big_aspects_are_followed_by_their_parts(aspects):
         "gameplay",
         "graphics",
     ]
-    assert [a.is_part for a in aspects] == [False, True, True, False]
+    assert [a.is_sub_aspect for a in aspects] == [False, True, True, False]
 
 
-def test_finest_leaves_out_big_aspects_that_have_parts(aspects):
+def test_finest_leaves_out_big_aspects_that_have_sub_aspects(aspects):
     assert [a.id for a in finest(aspects)] == ["combat", "controls", "graphics"]
 
 

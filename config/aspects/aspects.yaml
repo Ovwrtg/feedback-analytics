@@ -2,10 +2,11 @@
 # every game (D4, D8). Changing it is a deliberate, logged decision.
 #
 # Two levels. The game page shows the big aspects; opening one shows its
-# parts. Sentences are tagged with parts, or with a big aspect alone when they
-# name no part ("bad multiplayer", "great gameplay"). A big aspect counts a
-# review once if the review mentions it or any of its parts, and its score
-# comes from all of them (D7). An aspect without parts is tagged directly.
+# sub-aspects (also called parts). Sentences are tagged with sub-aspects, or
+# with a big aspect alone when they name no sub-aspect ("bad multiplayer",
+# "great gameplay"). A big aspect counts a review once if the review mentions it
+# or any of its sub-aspects, and its score comes from all of them (D7). An
+# aspect without sub-aspects is tagged directly.
 #
 # Step 4 checked this list against ten games of different genres (two samples,
 # 300,000 and 500,000 sentences): nothing players talk about across games was
@@ -24,7 +25,7 @@ aspects:
   - id: gameplay
     name: Gameplay
     description: the gameplay and its mechanics, the core loop, combat, controls, difficulty, balance, progression
-    parts:
+    sub_aspects:
       - id: combat
         name: Combat
         description: fighting, weapons, enemies, bosses and boss fights, shooting and melee, enemy AI
@@ -47,7 +48,7 @@ aspects:
   - id: story_world
     name: Story and world
     description: the story and characters, quests, the world and setting, exploring, the mood
-    parts:
+    sub_aspects:
       - id: story
         name: Story and characters
         description: the plot, characters, writing, dialogue, lore, the ending
@@ -68,7 +69,7 @@ aspects:
   - id: sound
     name: Sound and music
     description: music, soundtrack, sound effects, voice acting
-    parts:
+    sub_aspects:
       - id: music
         name: Music
         description: the music and soundtrack
@@ -82,7 +83,7 @@ aspects:
   - id: performance_bugs
     name: Performance and bugs
     description: frame rate, optimisation, crashes, bugs and glitches, servers and connection
-    parts:
+    sub_aspects:
       - id: performance
         name: Performance
         description: frame rate, stuttering, optimisation, loading times, system requirements, Steam Deck
@@ -96,7 +97,7 @@ aspects:
   - id: multiplayer
     name: Multiplayer
     description: co-op, PvP, matchmaking, playing with other people
-    parts:
+    sub_aspects:
       - id: coop
         name: Co-op
         description: co-op, playing with friends, squads and teams
@@ -113,7 +114,7 @@ aspects:
   - id: value
     name: Value
     description: the price, value for money, amount of content, length, DLC and microtransactions
-    parts:
+    sub_aspects:
       - id: price
         name: Price
         description: the price, value for money, whether it is worth buying, waiting for a sale
@@ -127,7 +128,7 @@ aspects:
   - id: developer
     name: Developer and support
     description: the studio and publisher, updates, communication, mods, accounts
-    parts:
+    sub_aspects:
       - id: studio
         name: Studio and publisher
         description: the studio and publisher themselves, their reputation, trust, greed, thanking the developers

@@ -141,11 +141,11 @@ document.getElementById("save").addEventListener("click", () => {
 
 
 def aspect_label(aspects: list[Aspect]) -> dict[str, str]:
-    """'Gameplay › Combat' for a part, 'Graphics' for a big aspect."""
+    """'Gameplay › Combat' for a sub-aspect, 'Graphics' for a big aspect."""
     names = {aspect.id: aspect.name for aspect in aspects}
     labels = {
         aspect.id: f"{names[aspect.big_aspect]} › {aspect.name}"
-        if aspect.is_part
+        if aspect.is_sub_aspect
         else aspect.name
         for aspect in aspects
     }
@@ -427,7 +427,7 @@ others are the most central.</p>
 <h2>Splits: as close to two aspects ({len(splits)})</h2>
 <p class="meta">Players may not keep these two apart. Splits across two big
 aspects come first: they change the numbers on the game page. Splits within
-one big aspect change only its parts' numbers.</p>
+one big aspect change only its sub-aspects' numbers.</p>
 {cards(splits)}
 
 <h2>Near the general verdict ({len(shared["near_verdict"])})</h2>
