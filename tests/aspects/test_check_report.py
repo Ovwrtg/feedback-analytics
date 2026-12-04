@@ -82,11 +82,20 @@ def test_games_below_the_share_are_left_out():
 
 
 def test_groups_near_the_verdict_get_cards_of_their_own():
-    page = report([group(0, "near_verdict")])
+    page = report([group(1, "near_verdict")])
     section = page[
-        page.index("<h2>Near the general verdict") : page.index("Aspects no group")
+        page.index("<h2>Near the general verdict") : page.index("<h2>Mostly one")
     ]
-    assert "Group 0 ·" in section
+    assert "Group 1 ·" in section
+
+
+def test_groups_of_mostly_one_game_get_their_own_section():
+    # group 0's sentences are all from game 1, group 1's from two games
+    page = report([group(0, "gap"), group(1, "gap")])
+    gaps = page[page.index("<h2>Gaps") : page.index("<h2>Splits")]
+    own = page[page.index("<h2>Mostly one game") : page.index("Aspects no group")]
+    assert "Group 1 ·" in gaps and "Group 0 ·" not in gaps
+    assert "Group 0 ·" in own
 
 
 def test_every_group_gets_a_decision_box():

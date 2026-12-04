@@ -1,10 +1,12 @@
 """The report page of step 4's check: the groups, in the order to read them.
 
 Gaps first (what the list misses), then splits (aspects players don't keep
-apart), then groups near the general verdict, then aspects no group is nearest
-to. Covered and general-verdict groups are folded away. Every group has a
-dropdown for the reader's decision; decisions are kept in the browser and saved
-as a file. Holds review text, so it stays in ``data/`` and is never committed.
+apart), then groups near the general verdict, then groups that are mostly one
+game (that game's own names: they can't show what the shared list misses), then
+aspects no group is nearest to. Covered and general-verdict groups are folded
+away. Every group has a dropdown for the reader's decision; decisions are kept
+in the browser and saved as a file. Holds review text, so it stays in
+``data/`` and is never committed.
 """
 
 import html
@@ -20,6 +22,9 @@ from feedback_analytics.summary import read_summary
 # A game counts as part of a group from this share of the group's sentences.
 # The sample is balanced, so a group spread evenly over ten games gives 10%.
 GAME_SHARE = 0.05
+# From this share of its sentences from one game, a group is that game's own:
+# its card goes to the "mostly one game" section.
+ONE_GAME_SHARE = 0.9
 KIND_NAMES = {
     "gap": "Gap",
     "split": "Split",
@@ -339,7 +344,18 @@ def build_report(
 
     by_size = groups.sort_values("times_written", ascending=False)
     of_kind = {kind: by_size[by_size["kind"] == kind] for kind in KIND_NAMES}
-    splits = of_kind["split"].sort_values("same_big_aspect", kind="stable")
+    card_kinds = ["gap", "split", "near_verdict"]
+
+    # Cards of groups that are mostly one game go to a section of their own,
+    # sorted by game; the kind sections keep the groups of several games.
+    one_game = by_size["group"].map(mix.max(axis=1)).ge(ONE_GAME_SHARE)
+    own = by_size[one_game & by_size["kind"].isin(card_kinds)]
+    main_game = own["group"].map(mix.idxmax(axis=1))
+    own = own.iloc[
+        main_game.map(lambda a: game_names.get(a, str(a))).argsort(kind="stable")
+    ]
+    shared = {kind: rows[~one_game[rows.index]] for kind, rows in of_kind.items()}
+    splits = shared["split"].sort_values("same_big_aspect", kind="stable")
 
     # Aspects with no group nearest to them: too rare to form a group, or a
     # description that doesn't sound like what players write.
@@ -358,11 +374,7 @@ def build_report(
 
     run = {
         "grouped_at": summary.get("grouped_at") or summary.get("finished_at"),
-        "cards": [
-            int(g)
-            for k in ["gap", "split", "near_verdict"]
-            for g in of_kind[k]["group"]
-        ],
+        "cards": [int(g) for k in card_kinds for g in of_kind[k]["group"]],
         "groups": {
             int(r["group"]): {
                 "kind": r["kind"],
@@ -388,7 +400,9 @@ distinct wordings from each of {len(settings["games"])} games) in
 sentences; {summary["unassigned_share"]:.0%} joined no group.
 {kinds.get("gap", 0)} gaps, {kinds.get("split", 0)} splits,
 {kinds.get("near_verdict", 0)} near the general verdict,
-{kinds.get("covered", 0)} covered, {kinds.get("verdict", 0)} general verdicts.</p>
+{kinds.get("covered", 0)} covered, {kinds.get("verdict", 0)} general verdicts.
+Of the gaps, splits and near verdicts, {len(own)} are mostly one game and have
+a section of their own.</p>
 <p class="meta">Each group is compared with every aspect description; its kind
 says how it came out. <b>Gap</b>: nothing closer than {settings["gap_below"]}.
 <b>Split</b>: its two nearest aspects within {settings["split_within"]} of each
@@ -404,11 +418,11 @@ meaning, but the groups are found in 5 dimensions, so a group can look looser
 here than it is.</p>
 {map_html}
 
-<h2>Gaps: close to no aspect ({len(of_kind["gap"])})</h2>
-<p class="meta">What the list may miss. In several games: maybe missing from
-the list. In one game: maybe that game's own topic. Biggest first. Grey
-examples are random members; the others are the most central.</p>
-{cards(of_kind["gap"])}
+<h2>Gaps: close to no aspect ({len(shared["gap"])})</h2>
+<p class="meta">What the list may miss. Groups of several games only: those of
+one game are further down. Biggest first. Grey examples are random members; the
+others are the most central.</p>
+{cards(shared["gap"])}
 
 <h2>Splits: as close to two aspects ({len(splits)})</h2>
 <p class="meta">Players may not keep these two apart. Splits across two big
@@ -416,12 +430,19 @@ aspects come first: they change the numbers on the game page. Splits within
 one big aspect change only its parts' numbers.</p>
 {cards(splits)}
 
-<h2>Near the general verdict ({len(of_kind["near_verdict"])})</h2>
+<h2>Near the general verdict ({len(shared["near_verdict"])})</h2>
 <p class="meta">Nearest to "great game, 10/10", but an aspect almost as near.
 Sentences like "X game" sound like verdicts whatever X is, so these can be
 praise or blame for an aspect, or something the list misses (other games, the
 series, the studio).</p>
-{cards(of_kind["near_verdict"])}
+{cards(shared["near_verdict"])}
+
+<h2>Mostly one game ({len(own)})</h2>
+<p class="meta">Gaps, splits and near verdicts with at least
+{ONE_GAME_SHARE:.0%} of their sentences from one game, by game: its characters,
+places, mechanics, or its own name. They can't show what the shared list
+misses, only which aspect a game's own names belong to.</p>
+{cards(own)}
 
 <h2>Aspects no group is nearest to ({len(lonely)})</h2>
 <p class="meta">Too rare to form a group of their own, or a description that
