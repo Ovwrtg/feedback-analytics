@@ -15,10 +15,11 @@ seed: 42
 
 embedding_model: all-mpnet-base-v2
 
-# The fewest sentences a group can have, as a share of the sample (0.0005 is
-# 1 in 2,000: 150 sentences in a sample of 300,000). Sets how many groups
-# there are to read. Chosen by comparing settings in notebook 04.
-min_group_share: 0.0005
+# The fewest sentences a group can have, as a share of the sample (0.001 is
+# 300 sentences in a sample of 300,000). Chosen by comparing settings in
+# notebook 04: the most stable, and small topics still form groups; at 1% the
+# grouping collapses into one group.
+min_group_share: 0.001
 
 # How many close neighbours a sentence needs to count as being in a dense spot
 # (HDBSCAN's min_samples). null: the same as the minimum group size, which is
