@@ -17,6 +17,12 @@ from feedback_analytics.aspects.check import (
     resort_groups,
 )
 from feedback_analytics.aspects.check_report import write_report
+from feedback_analytics.aspects.tagging import (
+    KEYWORDS_FILE,
+    Tagger,
+    load_keywords,
+    tag_sentences,
+)
 from feedback_analytics.config import GAMES_FILE, load_games, select_games
 from feedback_analytics.ingest.reviews_download import download_reviews
 from feedback_analytics.processing.clean_reviews import clean_reviews
@@ -71,6 +77,15 @@ def main(argv: list[str] | None = None) -> None:
         "cut-offs and rewrite the report, without grouping again (seconds)",
     )
 
+    tag = commands.add_parser(
+        "tag-sentences",
+        parents=[common],
+        help="find the aspects each sentence talks about (step 5)",
+    )
+    tag.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
+    tag.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
+    tag.add_argument("--keywords-file", type=Path, default=KEYWORDS_FILE)
+
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request
@@ -110,3 +125,12 @@ def main(argv: list[str] | None = None) -> None:
             logging.info("Splitting reviews of %s (%d)", game.name, game.app_id)
             output = segment_reviews(game.app_id, args.processed_dir, args.interim_dir)
             logging.info("Done: %s", output)
+
+    if args.command == "tag-sentences":
+        aspects = load_aspects(args.aspects_file)
+        tagger = Tagger(aspects, load_keywords(aspects, args.keywords_file))
+        for game in games:
+            logging.info("Tagging sentences of %s (%d)", game.name, game.app_id)
+            output = tag_sentences(game.app_id, args.interim_dir, tagger)
+            if output:
+                logging.info("Done: %s", output)

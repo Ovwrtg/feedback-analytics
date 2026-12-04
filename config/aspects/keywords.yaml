@@ -1,0 +1,161 @@
+# Keywords for step 5's first tagger (D21): a sentence is tagged with every
+# sub-aspect whose keywords it contains, so several or none. A big aspect's own
+# keywords tag it alone only when none of its sub-aspects' keywords are in the same
+# sentence ("great gameplay" is Gameplay; "great gameplay and combat" is Combat).
+# Graphics has no sub-aspects and is tagged directly.
+#
+# Drafted from the descriptions in aspects.yaml (frozen): word forms and the
+# words players use were added, words that mean other things in a sentence were
+# left out ("setting" catches "graphics settings", "level" catches levelling
+# up, "hard" catches "hard to recommend"). Verdicts alone ("great game") belong
+# to no aspect.
+#
+# Matching:
+# - Case is ignored; keywords match whole words only, and not right after a
+#   hyphen ("never-ending" is not "ending", "i-frames" is not "frames").
+# - A space matches a space, a hyphen or nothing: "co op" also finds co-op and
+#   coop, "multi player" also finds multiplayer. So each word is written once,
+#   in its spaced form.
+# - An apostrophe may be left out: "doesn't work" also finds "doesnt work".
+# - A trailing * matches any ending: "stutter*" finds stutters, stuttering.
+# - Where keywords overlap, the longest wins: "character creation" is
+#   Customisation, not Story ("character"); "controller support" is Controls,
+#   not Updates ("support").
+# - Phrases under `ignore` are matched like keywords and then dropped, so the
+#   words inside them tag nothing ("long story short").
+
+# Each ignored phrase contains a keyword that means something else inside it.
+ignore:
+  - long story short     # "story": an idiom, not the plot
+  - game in the world    # "world": "best game in the world" is a verdict
+  - games in the world
+  - real world           # "world": the real one, not the game's
+  - sound like           # "sound": "I don't want to sound like a hater"
+  - work of art          # "art": praise for the whole game, not the graphics
+  - piece of art
+  - writing this review  # "writing": the reviewer writing, not the game's
+  - time of writing
+  - setting up           # "setting": "setting up camp", not the game's setting
+  - "update:"            # "update": the reviewer's note on their own review
+
+keywords:
+  # Gameplay
+  gameplay: [game play, mechanics, mechanic, core loop, gameplay loop]
+  combat: [combat, fights, fighting, boss, bosses, boss fight, boss fights,
+           enemy, enemies, enemy ai, weapon, weapons, gun, guns, gunplay, shooting,
+           melee, sword, swords, parry, parrying, dodge, dodging, attacks, magic,
+           spells]
+  controls: [controls, controller, controllers, controller support, gamepad,
+             keyboard, mouse, keybinds, keybind, key bindings,
+             camera, menu, menus, ui, user interface, interface, hud, tutorial,
+             tutorials, input lag]
+  difficulty: [difficulty, difficult, difficulty settings, difficulty setting,
+               too hard, too easy, very hard, so hard, really hard, hard game,
+               easy game, hard mode, easy mode, challenge, challenging,
+               learning curve, punishing, unforgiving]
+  balance: [balance, balancing, balanced, unbalanced, imbalanced, imbalance,
+            overpowered, underpowered, op, nerf, nerfs, nerfed, nerfing, buff,
+            buffs, buffed, meta]
+  progression: [progression, level up, levels up, leveling, levelling, xp,
+                experience points, unlock, unlocks, unlocked, unlocking,
+                upgrade, upgrades, upgrading, reward, rewards, loot,
+                grind, grinding, grindy, farm xp, skill tree, skill trees,
+                perks]
+  customisation: [customization, customisation, customize, customise,
+                  character creation, character creator,
+                  character customization, character customisation, cosmetic,
+                  cosmetics, skin, skins, outfit, outfits, loadout, loadouts,
+                  builds, base building, building, decorating, decorate,
+                  fashion]
+
+  # Story and world (no words of its own: each word belongs to a sub-aspect)
+  story: [story, stories, storyline, campaign, plot, narrative, storytelling,
+          characters, character, writing, well written, dialogue, dialog,
+          dialogues, lore, ending, endings, protagonist, villain, villains,
+          cutscene, cutscenes, npc, npcs]
+  quests: [quest, quests, questline, questlines, side quest, side quests,
+           main quest, mission, missions, side mission, side missions,
+           objective, objectives, fetch quest, fetch quests]
+  world: [world, open world, map, maps, exploration, explore, exploring,
+          level design, setting, environment, environments, areas, zones,
+          biome, biomes, dungeon, dungeons]
+  atmosphere: [atmosphere, atmospheric, ambience, ambiance, immersion,
+               immersive, immersed, vibe, vibes, mood, tension, tense, horror,
+               scary, creepy, spooky, cozy, cosy, relaxing]
+
+  # Graphics (no sub-aspects)
+  graphics: [graphics, graphic, graphical, graphics settings, visuals, visual,
+             visually, art, art style, art direction, textures, texture,
+             lighting, animation, animations, pixel art, ray tracing,
+             scenery]
+
+  # Sound and music
+  sound: [sound, audio]
+  music: [music, soundtrack, soundtracks, ost, song, songs, composer]
+  sound_effects: [sound effects, sfx, sound design, audio quality]
+  voice_acting: [voice acting, voice actor, voice actors, voice acted,
+                 voice lines, voice over, voices, voiced, narration,
+                 narrator, dubbing]
+
+  # Performance and bugs
+  performance_bugs: [technical issues, technical problems, tech issues,
+                     technical state]
+  performance: [performance, fps, frame rate, frame drops, stutter*,
+                optimization, optimisation, optimized, optimised,
+                unoptimized, unoptimised, loading times, load times,
+                loading screens, loading screen, system requirements,
+                requirements, specs, steam deck, gpu, cpu, runs smooth,
+                runs smoothly, runs well, runs great, runs fine,
+                runs perfectly, runs badly, runs poorly, runs terribly]
+  bugs: [bug, bugs, buggy, bugged, glitch, glitches, glitchy, glitched,
+         crash, crashes, crashed, crashing, broken quest, broken quests,
+         lost save, lost my save, save corruption, corrupted save,
+         soft lock, soft locked, memory leak, freezes, freezing, froze,
+         black screen, doesn't work, not working]
+  servers: [server, servers, disconnect, disconnects, disconnected,
+            disconnecting, disconnection, connection, connectivity,
+            connection error, lag, laggy, lagging, ping, latency,
+            always online, desync]
+
+  # Multiplayer
+  multiplayer: [multi player, online]
+  coop: [co op, cooperative, with friends, with my friends, with a friend,
+         with your friends, with buddies, play together, playing together,
+         squad, squads, split screen, local co op]
+  pvp: [pvp, competitive, ranked]
+  matchmaking: [match making, queue, queues, queue times,
+                cross play, lobby, lobbies, find a match,
+                finding a match, find a game, finding a game, sbmm]
+  other_players: [community, player base, toxic, toxicity, cheater, cheaters,
+                  cheating, hacker, hackers, dead game, dead servers,
+                  nobody plays, no one plays, randoms, teammates, trolls,
+                  smurf, smurfs, smurfing]
+
+  # Value (no words of its own)
+  price: [price, priced, pricing, overpriced, full price, sale, on sale,
+          discount, expensive, value for money, worth the money,
+          worth every penny, worth the price, waste of money, my money,
+          your money, money back, bucks]
+  content: [content, hours of content, hours of gameplay, length, too short,
+            too long, replayability, replay value, replayable, variety,
+            repetitive, end game, nothing to do, things to do,
+            new game plus, ng+]
+  monetisation: [dlc, dlcs, microtransactions, microtransaction, mtx,
+                 battle pass, shop, in game shop, cash shop, pay to win, p2w,
+                 premium currency, loot box, loot boxes, season pass,
+                 expansion, expansions]
+
+  # Developer and support
+  developer: [developer, developers, dev, devs, dev team]
+  studio: [studio, studios, publisher, publishers, company, greed, greedy,
+           corporate]
+  updates: [update, updates, updated, patch, patches, patched, hotfix,
+            early access, customer support, support team, continued support,
+            post launch support, ongoing support, support ticket, roadmap,
+            communication, abandoned,
+            listen to the community, listen to players, listens to players]
+  mods: [mod, mods, modding, modded, modders, mod support, workshop,
+         steam workshop, modding community, mod community]
+  accounts: [account, accounts, launcher, launchers, drm, denuvo, anti cheat,
+             region lock, region locked, psn, playstation network, ban, bans,
+             banned]
