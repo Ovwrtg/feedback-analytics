@@ -1,0 +1,136 @@
+# DRAFT (2026-12-04), not frozen. The aspect list shared by every game (D4, D8).
+#
+# Two levels. The game page shows the big aspects; opening one shows its
+# parts. Sentences are tagged with parts, or with a big aspect alone when they
+# name no part ("bad multiplayer"). A big aspect counts a review once if the
+# review mentions it or any of its parts, and its score comes from all of them
+# (D7). An aspect without parts is tagged directly.
+#
+# Step 4 checks this list against the downloaded games: anything players talk
+# about that has no place here, and parts that players don't keep apart. Then
+# the list is frozen.
+#
+# id:          short and fixed; code and results refer to it, never rename.
+# name:        what the website shows.
+# description: one line in the words players use. Step 4 compares sentences
+#              with it, so it lists what belongs, rather than defining it.
+#              Sentences that only give a verdict ("great game", "10/10")
+#              belong to no aspect.
+
+aspects:
+  - id: gameplay
+    name: Gameplay
+    description: how the game plays, its mechanics, combat, controls and difficulty
+    parts:
+      - id: gameplay_general
+        name: In general
+        description: the gameplay as a whole, the core loop, how it feels to play
+      - id: combat
+        name: Combat
+        description: fighting, weapons, enemies, boss fights, shooting and melee, enemy AI
+      - id: controls
+        name: Controls
+        description: controls, controller support, keybinds, camera, menus and UI, tutorial
+      - id: difficulty
+        name: Difficulty
+        description: how hard or easy the game is, challenge, learning curve, difficulty settings
+      - id: balance
+        name: Balance
+        description: nerfs and buffs, overpowered or useless classes, weapons and builds
+      - id: progression
+        name: Progression and grind
+        description: levelling up, unlocks, upgrades, rewards, loot, grinding
+      - id: customisation
+        name: Customisation
+        description: character creation, builds and loadouts, cosmetics, building and decorating
+
+  - id: story_world
+    name: Story and world
+    description: the story and characters, the world and exploring it, the mood
+    parts:
+      - id: story
+        name: Story and characters
+        description: the plot, characters, writing, dialogue, quests, lore, the ending
+      - id: world
+        name: World and exploration
+        description: the world and map, open world, level design, exploring, places to discover
+      - id: atmosphere
+        name: Atmosphere
+        description: mood, immersion, tension and horror, feeling part of the world
+
+  - id: graphics
+    name: Graphics
+    description: visuals, art style, animations, how good the game looks
+
+  - id: sound
+    name: Sound and music
+    description: music, soundtrack, sound effects, voice acting
+    parts:
+      - id: music
+        name: Music
+        description: the music and soundtrack
+      - id: sound_effects
+        name: Sound effects
+        description: sound effects, sound design, audio quality
+      - id: voice_acting
+        name: Voice acting
+        description: voice acting, voice lines, narration
+
+  - id: performance_bugs
+    name: Performance and bugs
+    description: how well the game runs, frame rate, crashes, glitches, servers
+    parts:
+      - id: performance
+        name: Performance
+        description: frame rate, stuttering, optimisation, loading times, system requirements, Steam Deck
+      - id: bugs
+        name: Bugs and crashes
+        description: bugs, glitches, crashes, broken quests, lost saves, things that don't work
+      - id: servers
+        name: Servers and connection
+        description: servers, disconnects, lag, connection errors, always online, being kicked from games
+
+  - id: multiplayer
+    name: Multiplayer
+    description: co-op, PvP, matchmaking, playing with other people
+    parts:
+      - id: coop
+        name: Co-op
+        description: co-op, playing with friends, squads and teams
+      - id: pvp
+        name: PvP
+        description: PvP, competitive and ranked modes
+      - id: matchmaking
+        name: Matchmaking
+        description: matchmaking, queue times, crossplay, finding a game
+      - id: other_players
+        name: Other players
+        description: the player base and community, toxic players, cheaters, dead servers with nobody playing
+
+  - id: value
+    name: Value
+    description: the price, how much there is to do, DLC and microtransactions
+    parts:
+      - id: price
+        name: Price
+        description: the price, value for money, whether it is worth buying, waiting for a sale
+      - id: content
+        name: Content and length
+        description: how much there is to do, length, variety, replayability, endgame, running out of things to do
+      - id: monetisation
+        name: DLC and microtransactions
+        description: DLC, microtransactions, battle pass, in-game shop, pay to win, premium currency
+
+  - id: developer
+    name: Developer and support
+    description: the developers and publisher, updates, communication, mods, accounts
+    parts:
+      - id: updates
+        name: Updates and communication
+        description: patches and updates, support, communication, listening to players, abandoned games
+      - id: mods
+        name: Mod support
+        description: mods, modding support, Steam Workshop, community-made content
+      - id: accounts
+        name: Accounts and DRM
+        description: required accounts and launchers, DRM, anti-cheat software, region locks, bans
