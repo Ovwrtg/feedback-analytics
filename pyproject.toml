@@ -35,7 +35,10 @@ dev = [
 # Embedding and grouping (step 4). Heavy (torch with CUDA), so CI skips it.
 models = [
     "bertopic>=0.17.4",
+    "protobuf>=7.36.2",
     "sentence-transformers>=6.3.0",
+    "sentencepiece>=0.2.3",
+    "transformers>=5.26.0",
 ]
 
 [tool.ruff]
