@@ -33,6 +33,11 @@ from feedback_analytics.aspects.tagging import (
     tag_sentences,
 )
 from feedback_analytics.config import GAMES_FILE, load_games, select_games
+from feedback_analytics.evaluation.labelling import (
+    LABELLING_DIR,
+    write_batch,
+    write_pages,
+)
 from feedback_analytics.ingest.reviews_download import download_reviews
 from feedback_analytics.processing.clean_reviews import clean_reviews
 from feedback_analytics.processing.segment_reviews import segment_reviews
@@ -111,6 +116,32 @@ def main(argv: list[str] | None = None) -> None:
     senses.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
     senses.add_argument("--keywords-file", type=Path, default=KEYWORDS_FILE)
     senses.add_argument("--settings-file", type=Path, default=SENSES_FILE)
+
+    label = commands.add_parser(
+        "make-label-batch",
+        parents=[common],
+        help="draw sentences for people to score by hand, with a page each "
+        "(D15, D22); every enabled game, --game is ignored",
+    )
+    label.add_argument("--batch", required=True, help="name of the new batch")
+    label.add_argument("--people", nargs="+", required=True, help="who labels")
+    label.add_argument("--shared-pairs", type=int, default=100)
+    label.add_argument("--own-pairs", type=int, default=200)
+    label.add_argument("--seed", type=int, default=0)
+    label.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
+    label.add_argument("--labelling-dir", type=Path, default=LABELLING_DIR)
+    label.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
+
+    pages = commands.add_parser(
+        "build-label-pages",
+        help="rewrite a labelling batch's pages after a change to the page; "
+        "answers already given are kept",
+    )
+    pages.add_argument("--batch", required=True)
+    pages.add_argument("--labelling-dir", type=Path, default=LABELLING_DIR)
+    pages.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
+    pages.add_argument("--games-file", type=Path, default=GAMES_FILE)
+    pages.add_argument("--game", type=int, default=None, help=argparse.SUPPRESS)
 
     count = commands.add_parser(
         "count-aspects",
@@ -220,3 +251,24 @@ def main(argv: list[str] | None = None) -> None:
             keywords.aspect_of,
         )
         logging.info("Written: %s", output)
+
+    if args.command == "make-label-batch":
+        enabled = select_games(load_games(args.games_file))
+        output = write_batch(
+            args.batch,
+            args.people,
+            {game.app_id: game.name for game in enabled},
+            load_aspects(args.aspects_file),
+            args.interim_dir,
+            args.labelling_dir,
+            args.shared_pairs,
+            args.own_pairs,
+            args.seed,
+        )
+        logging.info("Written: %s, pages in %s", output, args.labelling_dir / "www")
+
+    if args.command == "build-label-pages":
+        for page in write_pages(
+            args.batch, load_aspects(args.aspects_file), args.labelling_dir
+        ):
+            logging.info("Written: %s", page)

@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label game reviews</title>
+<style>
+  :root { --c0: #f3c74a; --c1: #8cc8f0; --c2: #f2a0c4; --c3: #a8dba8; --c4: #d0b8f0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: #222;
+         background: #f4f4f2; line-height: 1.45; -webkit-text-size-adjust: 100%; }
+  header { position: sticky; top: 0; z-index: 5; background: #fff;
+           border-bottom: 1px solid #ddd; }
+  .top { max-width: 640px; margin: 0 auto; padding: .55rem .9rem; display: flex;
+         align-items: center; gap: .5rem; }
+  .top .count { font-weight: 600; flex: 1; }
+  .top button { font: inherit; font-size: .9rem; padding: .35rem .6rem;
+                border: 1px solid #ccc; background: #fff; border-radius: 6px; }
+  .bar { height: 4px; background: #eee; }
+  .bar div { height: 100%; background: #3a8f5c; width: 0; transition: width .2s; }
+  main { max-width: 640px; margin: 0 auto; padding: .9rem; padding-bottom: 6rem; }
+  .game { font-size: .85rem; color: #666; margin-bottom: .3rem; }
+  .sentence { background: #fff; border-radius: 10px; padding: 1rem;
+              font-size: 1.12rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .sentence mark { border-radius: 3px; padding: 0 .1rem; }
+  .aspect { background: #fff; border-radius: 10px; padding: .8rem; margin-top: .8rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,.08); border-left: 6px solid var(--col); }
+  .aspect h3 { margin: 0 0 .1rem; font-size: 1rem; }
+  .aspect .about { font-size: .88rem; color: #555; margin-bottom: .55rem; }
+  .aspect .about mark { border-radius: 3px; padding: 0 .15rem; }
+  .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
+  .levels button, .extra button { font: inherit; border-radius: 7px; cursor: pointer;
+          border: 1px solid #ccc; background: #fafafa; color: #222;
+          -webkit-tap-highlight-color: transparent; }
+  .levels button { padding: .65rem .1rem; font-size: .84rem; }
+  .levels button[data-v="-2"].on { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .levels button[data-v="-1"].on { background: #e67e5f; border-color: #e67e5f; color: #fff; }
+  .levels button[data-v="0"].on  { background: #8c8c8c; border-color: #8c8c8c; color: #fff; }
+  .levels button[data-v="1"].on  { background: #6db37f; border-color: #6db37f; color: #fff; }
+  .levels button[data-v="2"].on  { background: #2e8b57; border-color: #2e8b57; color: #fff; }
+  .extra { display: flex; gap: .4rem; margin-top: .4rem; }
+  .extra button { flex: 1; padding: .45rem; font-size: .82rem; color: #555; }
+  .extra button.on { background: #555; border-color: #555; color: #fff; }
+  .aspect.added { background: #fbfbfb; }
+  .add { margin-top: .8rem; }
+  .addbtn { width: 100%; font: inherit; font-size: .9rem; padding: .6rem; border-radius: 8px;
+            border: 1px dashed #aaa; background: transparent; color: #555; }
+  .addbox { background: #fff; border-radius: 10px; padding: .8rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .addbox p { margin: 0 0 .5rem; font-size: .88rem; color: #555; }
+  .addbox select { width: 100%; font: inherit; padding: .55rem; border-radius: 6px;
+                   border: 1px solid #bbb; background: #fff; }
+  .addrow { display: flex; gap: .5rem; margin-top: .55rem; }
+  .addrow button { flex: 1; font: inherit; padding: .55rem; border-radius: 7px;
+                   border: 1px solid #ccc; background: #fff; }
+  .addrow .ok { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+        border-top: 1px solid #ddd; z-index: 5; }
+  nav .inner { max-width: 640px; margin: 0 auto; padding: .6rem .9rem; display: flex;
+               gap: .6rem; align-items: center; }
+  nav button { font: inherit; padding: .7rem 1rem; border-radius: 8px;
+               border: 1px solid #ccc; background: #fff; }
+  nav button.next { flex: 1; background: #2f6fd6; border-color: #2f6fd6; color: #fff;
+                    font-weight: 600; }
+  nav button.next.waiting { background: #9db8e6; border-color: #9db8e6; }
+  .saved { font-size: .75rem; color: #777; text-align: center; padding: 0 0 .4rem; }
+  .overlay { position: fixed; inset: 0; background: #f4f4f2; z-index: 10;
+             overflow-y: auto; display: none; }
+  .overlay.open { display: block; }
+  .overlay .inner { max-width: 640px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  .overlay h2 { margin-top: .4rem; } .overlay h3 { margin-bottom: .3rem; }
+  .overlay .close { position: sticky; top: .5rem; float: right; font: inherit;
+                    padding: .45rem .8rem; border-radius: 6px; border: 1px solid #ccc;
+                    background: #fff; }
+  .levelguide div { background: #fff; border-radius: 8px; padding: .5rem .7rem;
+                    margin: .35rem 0; border-left: 6px solid var(--lc); }
+  .levelguide b { display: inline-block; min-width: 4.6rem; }
+  .levelguide i { color: #555; }
+  .tip { background: #fff; border-radius: 8px; padding: .55rem .75rem; margin: .4rem 0; }
+  .big { background: #fff; border-radius: 10px; padding: .7rem .8rem; margin: .6rem 0;
+         border-top: 5px solid var(--bc); }
+  .big h3 { margin: 0 0 .15rem; } .big > p { margin: 0 0 .4rem; color: #555; font-size: .9rem; }
+  .big ul { margin: 0; padding-left: 1.1rem; font-size: .9rem; }
+  .big li { margin: .15rem 0; } .big li span { color: #666; }
+  dl.words { background: #fff; border-radius: 10px; padding: .6rem .8rem; font-size: .9rem; }
+  dl.words dt { font-weight: 600; margin-top: .35rem; } dl.words dd { margin: 0 0 0 .8rem; color: #444; }
+  .done button { font: inherit; padding: .7rem 1rem; border-radius: 8px;
+                   border: 0; background: #2f6fd6; color: #fff; font-weight: 600; width: 100%; }
+  .done { background: #fff; border-radius: 10px; padding: 1.2rem; text-align: center; }
+  .done button { margin-top: .6rem; }
+  .done .secondary { background: #fff; color: #2f6fd6; border: 1px solid #2f6fd6; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <span class="count" id="count"></span>
+    <button id="openGuide">How to label</button>
+    <button id="openAspects">Aspects</button>
+  </div>
+  <div class="bar"><div id="progress"></div></div>
+</header>
+
+<main id="main"></main>
+
+<nav id="nav">
+  <div class="inner">
+    <button id="back">Back</button>
+    <button id="next" class="next">Next</button>
+  </div>
+  <div class="saved" id="saved"></div>
+</nav>
+
+<div class="overlay" id="guide"><div class="inner">
+  <button class="close" data-close="guide">Close</button>
+  <h2>How to label</h2>
+  <p>Each screen shows one sentence from a player's review of a video game on
+  Steam, and below it one or more <b>things the sentence talks about</b> (the
+  game's story, its price, its controls…). The word that points to each thing is
+  highlighted in the same colour.</p>
+  <p>For each one, pick <b>how the player feels about that thing, in this
+  sentence</b>. You don't need to know the game or play games.</p>
+  <div class="levelguide">
+    <div style="--lc:#2e8b57"><b>Loved</b> <i>"The soundtrack is incredible."</i></div>
+    <div style="--lc:#6db37f"><b>Liked</b> <i>"The story is pretty good."</i></div>
+    <div style="--lc:#8c8c8c"><b>Neutral</b> <i>"The campaign is about 10 hours long."</i> A fact, a question, or no feeling either way.</div>
+    <div style="--lc:#e67e5f"><b>Disliked</b> <i>"The menus are a bit clunky."</i></div>
+    <div style="--lc:#c0392b"><b>Hated</b> <i>"The servers are an absolute disaster."</i></div>
+  </div>
+  <h3>Tricky cases</h3>
+  <div class="tip"><b>One thing at a time.</b> "Great story, awful servers": the
+  story is Loved or Liked, the servers are Hated. Judge each thing on its own.</div>
+  <div class="tip"><b>What the player means, not the words.</b> "No bugs at all!"
+  is good news about bugs: Liked or Loved. Sarcasm counts as what they mean:
+  "Love waiting 20 minutes for a match" is Hated.</div>
+  <div class="tip"><b>Loved and Hated are for strong words</b>: "masterpiece",
+  "unplayable", "worst ever", lots of CAPITALS or exclamation marks!!! A plain
+  "great" or "bad" is usually Liked or Disliked.</div>
+  <div class="tip"><b>The feeling about this thing, not the mood of the
+  sentence.</b> "Peak fiction, don't get mad over performance": the player loves
+  the game, but admits the performance is bad, so Performance is Disliked
+  (or Neutral if they shrug it off), not Liked.</div>
+  <div class="tip"><b>Headings say nothing.</b> Some reviews are filled-in
+  templates; a heading alone like "§ Bugs §" or "---Graphics---" is Neutral.</div>
+  <div class="tip"><b>Good and bad about the same thing</b> ("the story is great
+  but way too short"): your call. Pick the side that weighs more, or Neutral if
+  they balance out.</div>
+  <div class="tip"><b>Not about this</b>: the highlighted word means something
+  else here, e.g. "bugs" that are insects in the game, or "company" that is a
+  name in the game.</div>
+  <div class="tip"><b>+ Add an aspect</b> (optional): if the sentence clearly talks
+  about something that has no card, add it and rate it too. Pick the closest
+  part, or the big topic "(in general)" if no part fits.</div>
+  <div class="tip"><b>Skip</b>: you really can't tell. Don't think about one
+  sentence for more than a few seconds; your first instinct is fine.</div>
+  <p>The first sentences are the same for everyone, so we can see how much
+  people agree; the rest are yours alone.</p>
+  <p>Everything is saved as you go, on this device and on the home server. You
+  can close the page and come back any time, and do it in as many sittings as
+  you like.</p>
+</div></div>
+
+<div class="overlay" id="aspects"><div class="inner">
+  <button class="close" data-close="aspects">Close</button>
+  <h2>The things reviews talk about</h2>
+  <p>Every game is described with the same 8 big topics. Most have smaller parts.
+  You only need this if a name on a screen is unclear.</p>
+  <div id="aspectList"></div>
+  <h3>Gamer words</h3>
+  <dl class="words">
+    <dt>Co-op</dt><dd>playing together on the same team, against the game.</dd>
+    <dt>PvP</dt><dd>"player versus player": playing against other people.</dd>
+    <dt>Matchmaking</dt><dd>how the game finds other players to play with.</dd>
+    <dt>Grind</dt><dd>repeating the same thing for a long time to unlock something.</dd>
+    <dt>Nerf / buff</dt><dd>a game update that makes something weaker / stronger.</dd>
+    <dt>Build, loadout</dt><dd>the combination of skills or weapons a player picks.</dd>
+    <dt>Frame rate, FPS, stutter</dt><dd>how smoothly the picture moves; stutter is when it jerks.</dd>
+    <dt>Lag</dt><dd>delay caused by a slow connection.</dd>
+    <dt>DLC</dt><dd>extra content sold after the game.</dd>
+    <dt>Microtransactions, battle pass</dt><dd>small purchases inside the game.</dd>
+    <dt>Pay to win</dt><dd>paying money gives an advantage over other players.</dd>
+    <dt>Mods</dt><dd>changes or additions to the game made by players.</dd>
+    <dt>DRM, anti-cheat</dt><dd>software that checks you own the game, or that you aren't cheating.</dd>
+    <dt>Steam Deck</dt><dd>a handheld console that plays Steam games.</dd>
+    <dt>Early access</dt><dd>a game sold before it's finished.</dd>
+  </dl>
+</div></div>
+
+<script>
+const PAGE = __PAGE__;
+const PERSON = __PERSON__;
+const ITEMS = __ITEMS__;
+const ASPECTS = __ASPECTS__;
+const KEY = "label:" + PAGE + ":" + PERSON;
+const LEVELS = [["-2", "Hated"], ["-1", "Disliked"], ["0", "Neutral"], ["1", "Liked"], ["2", "Loved"]];
+const COLOURS = ["var(--c0)", "var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)"];
+const BIG_COLOURS = ["#3a7bd5", "#8e44ad", "#16a085", "#d35400", "#c0392b", "#2c3e50", "#27ae60", "#7f8c8d"];
+
+let state = JSON.parse(localStorage.getItem(KEY) || "null")
+  || {name: PERSON, at: 0, labels: {}, started: new Date().toISOString()};
+state.name = PERSON;
+state.added ??= {};  // aspects the labeller added to a sentence: {item id: [aspect ids]}
+// Every aspect a labeller can add: big aspects alone and sub-aspects.
+const ADDABLE = ASPECTS.flatMap((b) => [
+  {id: b.id, name: b.subs.length ? `${b.name} (in general)` : b.name, group: b.name},
+  ...b.subs.map((s) => ({id: s.id, name: `${b.name} › ${s.name}`, group: b.name})),
+]);
+const ADDABLE_NAME = Object.fromEntries(ADDABLE.map((a) => [a.id, a.name]));
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+// Highlight each aspect's words in its colour.
+function highlight(text, aspects) {
+  const spans = [];
+  aspects.forEach((a, k) => {
+    for (const term of a.terms) {
+      const re = new RegExp(term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      let m;
+      while ((m = re.exec(text))) spans.push([m.index, m.index + m[0].length, k]);
+    }
+  });
+  spans.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+  let out = "", pos = 0;
+  for (const [a, b, k] of spans) {
+    if (a < pos) continue;
+    out += esc(text.slice(pos, a)) + `<mark style="background:${COLOURS[k % 5]}">${esc(text.slice(a, b))}</mark>`;
+    pos = b;
+  }
+  return out + esc(text.slice(pos));
+}
+
+const addedOf = (item) => (state.added[item.id] || []).map((id) => ({aspect: id, name: ADDABLE_NAME[id], terms: [], added: true}));
+const allAspects = (item) => item.aspects.concat(addedOf(item));
+const answered = (item) => allAspects(item).every((a) => state.labels[item.id]?.[a.aspect]);
+const doneCount = () => ITEMS.filter(answered).length;
+
+function save() {
+  state.updated = new Date().toISOString();
+  localStorage.setItem(KEY, JSON.stringify(state));
+  $("saved").textContent = "Saved on this device";
+  clearTimeout(save.timer);
+  save.timer = setTimeout(sendToServer, 1200);
+}
+async function sendToServer() {
+  if (!state.name) return;
+  try {
+    const r = await fetch("save", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({page: PAGE, name: PERSON, state, items: ITEMS.length})});
+    if (!r.ok) throw new Error(r.status);
+    $("saved").textContent = "Saved on this device and on the home server, " +
+      new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+  } catch (e) {
+    $("saved").textContent = "Saved on this device (home server not reachable right now)";
+  }
+}
+
+function renderAspectList() {
+  $("aspectList").innerHTML = ASPECTS.map((b, i) => `
+    <div class="big" style="--bc:${BIG_COLOURS[i % 8]}"><h3>${esc(b.name)}</h3>
+      <p>${esc(b.description)}</p>
+      ${b.subs.length ? "<ul>" + b.subs.map((s) => `<li><b>${esc(s.name)}</b> <span>${esc(s.description)}</span></li>`).join("") + "</ul>" : ""}
+    </div>`).join("");
+}
+
+function render() {
+  const n = doneCount();
+  $("count").textContent = `${Math.min(state.at + 1, ITEMS.length)} / ${ITEMS.length}`;
+  $("progress").style.width = (100 * n / ITEMS.length) + "%";
+  if (state.at >= ITEMS.length) return renderDone();
+  $("nav").style.display = "";
+  const item = ITEMS[state.at];
+  const mine = state.labels[item.id] || {};
+  $("main").innerHTML = `
+    <div class="game">${esc(item.game)}</div>
+    <div class="sentence">${highlight(item.sentence, item.aspects)}</div>
+    ${allAspects(item).map((a, k) => `
+      <div class="aspect${a.added ? " added" : ""}" style="--col:${a.added ? "#999" : COLOURS[k % 5]}" data-aspect="${a.aspect}">
+        <h3>${esc(a.name)}</h3>
+        <div class="about">${a.added ? "added by you"
+          : "the word: " + a.terms.map((t) => `<mark style="background:${COLOURS[k % 5]}">${esc(t)}</mark>`).join(", ")}</div>
+        <div class="levels">${LEVELS.map(([v, t]) => `<button data-v="${v}" class="${mine[a.aspect] === v ? "on" : ""}">${t}</button>`).join("")}</div>
+        <div class="extra">${a.added
+          ? '<button data-remove="1">Remove</button>'
+          : `<button data-v="off" class="${mine[a.aspect] === "off" ? "on" : ""}">Not about this</button>
+             <button data-v="skip" class="${mine[a.aspect] === "skip" ? "on" : ""}">Skip</button>`}
+        </div>
+      </div>`).join("")}
+    <div class="add">
+      <button id="addOpen" class="addbtn">+ Add an aspect it talks about</button>
+      <div id="addBox" class="addbox" hidden>
+        <p>Only if the sentence clearly talks about something that has no card above.</p>
+        <select id="addPick"><option value="">Choose…</option>
+          ${[...new Set(ADDABLE.map((a) => a.group))].map((g) => `<optgroup label="${esc(g)}">
+            ${ADDABLE.filter((a) => a.group === g && !allAspects(item).some((x) => x.aspect === a.id))
+              .map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("")}</optgroup>`).join("")}
+        </select>
+        <div class="addrow"><button id="addCancel">Cancel</button><button id="addOk" class="ok">Add</button></div>
+      </div>
+    </div>`;
+  for (const box of document.querySelectorAll(".aspect")) {
+    box.addEventListener("click", (e) => {
+      if (e.target.dataset?.remove) {
+        state.added[item.id] = (state.added[item.id] || []).filter((id) => id !== box.dataset.aspect);
+        if (!state.added[item.id].length) delete state.added[item.id];
+        if (state.labels[item.id]) delete state.labels[item.id][box.dataset.aspect];
+        save(); render(); return;
+      }
+      const v = e.target.dataset?.v;
+      if (!v) return;
+      const labels = (state.labels[item.id] ??= {});
+      labels[box.dataset.aspect] = labels[box.dataset.aspect] === v ? undefined : v;
+      if (!labels[box.dataset.aspect]) delete labels[box.dataset.aspect];
+      save(); render();
+    });
+  }
+  $("addOpen").addEventListener("click", () => { $("addBox").hidden = false; $("addOpen").hidden = true; });
+  $("addCancel").addEventListener("click", () => { $("addBox").hidden = true; $("addOpen").hidden = false; });
+  $("addOk").addEventListener("click", () => {
+    const id = $("addPick").value;
+    if (!id) return;
+    (state.added[item.id] ??= []).push(id);
+    save(); render();
+  });
+  $("back").disabled = state.at === 0;
+  $("next").classList.toggle("waiting", !answered(item));
+  $("next").textContent = state.at === ITEMS.length - 1 ? "Finish" : "Next";
+}
+
+function renderDone() {
+  $("nav").style.display = "none";
+  const left = ITEMS.length - doneCount();
+  $("main").innerHTML = `<div class="done"><h2>${left ? "Almost done" : "All done, thank you!"}</h2>
+    <p>${left ? `${left} sentence${left > 1 ? "s" : ""} still have an empty answer.` : "Your answers are saved on the home server."}</p>
+    ${left ? '<button id="firstEmpty">Go to the first one</button>' : ""}
+    <button id="share" class="secondary">Send my answers as a file</button>
+    <button id="review" class="secondary">Look through my answers</button></div>`;
+  if (left) $("firstEmpty").addEventListener("click", () => { state.at = ITEMS.findIndex((i) => !answered(i)); save(); render(); });
+  $("review").addEventListener("click", () => { state.at = 0; save(); render(); });
+  $("share").addEventListener("click", shareFile);
+}
+
+async function shareFile() {
+  const text = JSON.stringify({page: PAGE, name: state.name, state}, null, 1);
+  const file = new File([text], `labels-${PAGE}-${state.name}.json`, {type: "application/json"});
+  if (navigator.canShare?.({files: [file]})) {
+    try { await navigator.share({files: [file], title: "My labels"}); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+}
+
+$("next").addEventListener("click", () => { state.at = Math.min(state.at + 1, ITEMS.length); save(); render(); window.scrollTo(0, 0); });
+$("back").addEventListener("click", () => { state.at = Math.max(state.at - 1, 0); save(); render(); window.scrollTo(0, 0); });
+$("openGuide").addEventListener("click", () => $("guide").classList.add("open"));
+$("openAspects").addEventListener("click", () => $("aspects").classList.add("open"));
+for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => $(b.dataset.close).classList.remove("open"));
+
+renderAspectList();
+if (!localStorage.getItem(KEY)) $("guide").classList.add("open");
+render();
+sendToServer();
+</script>
+</body>
+</html>

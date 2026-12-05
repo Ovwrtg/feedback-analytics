@@ -1,0 +1,23 @@
+# systemd unit for the labelling server on the home server (ousia).
+# Install: copy label_server.py to /home/ovwrtg/labelling/, this file to
+# /etc/systemd/system/, then `sudo systemctl enable --now label_server`.
+# Listens on every address but answers only the home network (see
+# label_server.py); the router forwards no ports, so it is never on the internet.
+[Unit]
+Description=feedback-analytics labelling pages (home network only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ovwrtg
+ExecStart=/usr/bin/python3 /home/ovwrtg/labelling/label_server.py /home/ovwrtg/labelling/www 0.0.0.0 8090
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/ovwrtg/labelling/answers
+PrivateTmp=yes
+PrivateDevices=yes
+
+[Install]
+WantedBy=multi-user.target
