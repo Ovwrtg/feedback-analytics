@@ -139,6 +139,11 @@ def test_compare_reports_people_wrong_tags_and_agreement(dirs):
     assert agreement["exact"] == 0.5
 
 
+def test_collect_labels_replaces_names_by_their_codes(dirs):
+    labels = collect_labels(*dirs, aliases={"bo": "labeller2"})
+    assert set(labels["person"]) == {"ann", "labeller2"}
+
+
 def test_check_scores_writes_labels_and_report(dirs, tmp_path):
     for app_id in (1, 2):
         game = tmp_path / "interim" / str(app_id)
@@ -146,8 +151,11 @@ def test_check_scores_writes_labels_and_report(dirs, tmp_path):
         SCORES[SCORES["app_id"] == app_id].to_parquet(game / "scores.parquet")
     labels_out = tmp_path / "eval" / "labels.csv"
     report_out = tmp_path / "eval" / "report.json"
+    (dirs[0] / "aliases.json").write_text(json.dumps({"ann": "labeller3"}))
     check_scores(*dirs, tmp_path / "interim", labels_out, report_out)
     written = pd.read_csv(labels_out, dtype=str)
+    assert "ann" not in set(written["person"])
+    assert "ann" not in report_out.read_text()
     assert "sentence" not in written.columns
     assert len(written) == 7
     assert json.loads(report_out.read_text())["by_person"]["bo"]["pairs"] == 2

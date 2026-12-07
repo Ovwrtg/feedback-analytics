@@ -6,7 +6,10 @@ isn't about that aspect (a wrong tag) or "skip"; plus aspects the person added
 because the tagger missed them.
 
 ``collect_labels`` turns the answer files into one table of IDs and labels
-only, never text, so it can be committed to ``eval/labels/``. ``compare``
+only, never text, so it can be committed to ``eval/labels/``. People's names
+are replaced by the codes in ``aliases.json`` beside the batches (gitignored,
+like the answer files, which are named after the people), e.g.
+``{"anna": "labeller2"}``, so no real name reaches the repo. ``compare``
 joins it with the scores and measures two things separately, because a
 person's sense of strength drifts more than their sense of direction (my
 "Loved"/"Hated" went from 31-42% of pairs in batch 1 to 18% in batch 2):
@@ -29,9 +32,19 @@ LABEL_COLUMNS = ["batch", "person", "set", "sentence_id", "aspect", "tagged", "l
 KEY = ["app_id", "recommendationid", "sentence_index"]
 
 
-def collect_labels(labelling_dir: Path, answers_dir: Path) -> pd.DataFrame:
+def load_aliases(labelling_dir: Path) -> dict[str, str]:
+    """Each labeller's code for public files; empty when there is no file."""
+    path = labelling_dir / "aliases.json"
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+def collect_labels(
+    labelling_dir: Path, answers_dir: Path, aliases: dict[str, str] | None = None
+) -> pd.DataFrame:
     """Every label of every scoring batch's answer file (``<batch>__<person>
-    .json`` in `answers_dir`), one row per (person, sentence, aspect)."""
+    .json`` in `answers_dir`), one row per (person, sentence, aspect), each
+    person under their code in `aliases` if they have one."""
+    aliases = aliases or {}
     rows = []
     for answers_file in sorted(answers_dir.glob("*__*.json")):
         batch_name, person = answers_file.stem.split("__", 1)
@@ -52,7 +65,8 @@ def collect_labels(labelling_dir: Path, answers_dir: Path) -> pd.DataFrame:
             tagged = {a["aspect"] for a in item["aspects"]}
             for aspect, label in labels.items():
                 rows.append(
-                    (batch_name, person, which, sentence_id, aspect)
+                    (batch_name, aliases.get(person, person), which, sentence_id)
+                    + (aspect,)
                     + (aspect in tagged, str(label))
                 )
     return pd.DataFrame(rows, columns=LABEL_COLUMNS)
@@ -191,7 +205,7 @@ def check_scores(
 ) -> dict:
     """Collect the labels, write them (IDs and labels only), compare them with
     the scores and write the report."""
-    labels = collect_labels(labelling_dir, answers_dir)
+    labels = collect_labels(labelling_dir, answers_dir, load_aliases(labelling_dir))
     labels_output.parent.mkdir(parents=True, exist_ok=True)
     labels.to_csv(labels_output, index=False)
     report = compare(labels, scores_of(labels, interim_root))

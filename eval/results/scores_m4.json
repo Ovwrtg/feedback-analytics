@@ -1,0 +1,226 @@
+{
+  "by_person": {
+    "labeller2": {
+      "pairs": 27,
+      "direction_right": 0.741,
+      "direction_macro_f1": 0.704,
+      "opposite": 0.0,
+      "strength_right": 0.571,
+      "strong_share_labels": 0.111,
+      "strong_share_scores": 0.259,
+      "exact": 0.519,
+      "mae": 0.481,
+      "labels": {
+        "-2": 1,
+        "-1": 2,
+        "0": 12,
+        "1": 10,
+        "2": 2
+      },
+      "scores": {
+        "-2": 1,
+        "-1": 6,
+        "0": 7,
+        "1": 7,
+        "2": 6
+      }
+    },
+    "labeller3": {
+      "pairs": 5,
+      "direction_right": 0.6,
+      "direction_macro_f1": 0.433,
+      "opposite": 0.0,
+      "strength_right": 0.5,
+      "strong_share_labels": 0.0,
+      "strong_share_scores": 0.2,
+      "exact": 0.4,
+      "mae": 0.6,
+      "labels": {
+        "-1": 2,
+        "0": 2,
+        "1": 1
+      },
+      "scores": {
+        "-2": 1,
+        "-1": 2,
+        "0": 2
+      }
+    },
+    "ovwrtg": {
+      "pairs": 500,
+      "direction_right": 0.748,
+      "direction_macro_f1": 0.705,
+      "opposite": 0.03,
+      "strength_right": 0.646,
+      "strong_share_labels": 0.282,
+      "strong_share_scores": 0.348,
+      "exact": 0.52,
+      "mae": 0.564,
+      "labels": {
+        "-2": 29,
+        "-1": 107,
+        "0": 96,
+        "1": 156,
+        "2": 112
+      },
+      "scores": {
+        "-2": 56,
+        "-1": 83,
+        "0": 119,
+        "1": 124,
+        "2": 118
+      }
+    }
+  },
+  "by_batch_and_person": {
+    "batch1 labeller2": {
+      "pairs": 27,
+      "direction_right": 0.741,
+      "direction_macro_f1": 0.704,
+      "opposite": 0.0,
+      "strength_right": 0.571,
+      "strong_share_labels": 0.111,
+      "strong_share_scores": 0.259,
+      "exact": 0.519,
+      "mae": 0.481,
+      "labels": {
+        "-2": 1,
+        "-1": 2,
+        "0": 12,
+        "1": 10,
+        "2": 2
+      },
+      "scores": {
+        "-2": 1,
+        "-1": 6,
+        "0": 7,
+        "1": 7,
+        "2": 6
+      }
+    },
+    "batch1 ovwrtg": {
+      "pairs": 271,
+      "direction_right": 0.771,
+      "direction_macro_f1": 0.735,
+      "opposite": 0.044,
+      "strength_right": 0.676,
+      "strong_share_labels": 0.365,
+      "strong_share_scores": 0.365,
+      "exact": 0.561,
+      "mae": 0.539,
+      "labels": {
+        "-2": 22,
+        "-1": 50,
+        "0": 51,
+        "1": 71,
+        "2": 77
+      },
+      "scores": {
+        "-2": 31,
+        "-1": 41,
+        "0": 65,
+        "1": 66,
+        "2": 68
+      }
+    },
+    "batch2 labeller3": {
+      "pairs": 5,
+      "direction_right": 0.6,
+      "direction_macro_f1": 0.433,
+      "opposite": 0.0,
+      "strength_right": 0.5,
+      "strong_share_labels": 0.0,
+      "strong_share_scores": 0.2,
+      "exact": 0.4,
+      "mae": 0.6,
+      "labels": {
+        "-1": 2,
+        "0": 2,
+        "1": 1
+      },
+      "scores": {
+        "-2": 1,
+        "-1": 2,
+        "0": 2
+      }
+    },
+    "batch2 ovwrtg": {
+      "pairs": 229,
+      "direction_right": 0.721,
+      "direction_macro_f1": 0.67,
+      "opposite": 0.013,
+      "strength_right": 0.61,
+      "strong_share_labels": 0.183,
+      "strong_share_scores": 0.328,
+      "exact": 0.472,
+      "mae": 0.594,
+      "labels": {
+        "-2": 7,
+        "-1": 57,
+        "0": 45,
+        "1": 85,
+        "2": 35
+      },
+      "scores": {
+        "-2": 25,
+        "-1": 42,
+        "0": 54,
+        "1": 58,
+        "2": 50
+      }
+    }
+  },
+  "wrong_tags": {
+    "labeller2": 0.0,
+    "labeller3": 0.167,
+    "ovwrtg": 0.067
+  },
+  "people": {
+    "batch1: labeller2 vs ovwrtg": {
+      "pairs": 24,
+      "direction_right": 0.708,
+      "direction_macro_f1": 0.647,
+      "opposite": 0.0,
+      "strength_right": 0.533,
+      "strong_share_labels": 0.125,
+      "strong_share_scores": 0.333,
+      "exact": 0.417,
+      "mae": 0.583,
+      "labels": {
+        "-2": 1,
+        "-1": 2,
+        "0": 9,
+        "1": 10,
+        "2": 2
+      },
+      "scores": {
+        "-2": 1,
+        "-1": 4,
+        "0": 2,
+        "1": 10,
+        "2": 7
+      }
+    },
+    "batch2: labeller3 vs ovwrtg": {
+      "pairs": 5,
+      "direction_right": 1.0,
+      "direction_macro_f1": 1.0,
+      "opposite": 0.0,
+      "strength_right": 1.0,
+      "strong_share_labels": 0.0,
+      "strong_share_scores": 0.0,
+      "exact": 1.0,
+      "mae": 0.0,
+      "labels": {
+        "-1": 2,
+        "0": 2,
+        "1": 1
+      },
+      "scores": {
+        "-1": 2,
+        "0": 2,
+        "1": 1
+      }
+    }
+  }
+}
