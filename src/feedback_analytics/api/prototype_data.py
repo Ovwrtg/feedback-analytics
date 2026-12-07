@@ -2,7 +2,8 @@
 
 Collects each counted game's numbers into one file, ``data.js``, which the
 prototype's pages load: per aspect, the share of reviews mentioning it and,
-once scored, the average score and the share of reviews at each level. It
+once scored, the average score and the share of reviews at each level; and
+facts about the reviews themselves (``review_stats``). It
 holds counts only, never review text (D14). It's a script rather than JSON
 because browsers don't let a page opened from disk fetch a JSON file next to
 it.
@@ -15,11 +16,24 @@ from typing import Any
 import pandas as pd
 
 from feedback_analytics.analysis.counting import LEVELS
+from feedback_analytics.analysis.review_stats import review_stats
 from feedback_analytics.aspects.aspect_list import Aspect
 from feedback_analytics.config import Game
 from feedback_analytics.summary import read_summary
 
 PROTOTYPE_DATA = Path("dashboard/prototype/data.js")
+# The cleaned table's columns that ``review_stats`` reads.
+STATS_COLUMNS = [
+    "review",
+    "voted_up",
+    "timestamp_created",
+    "playtime_at_review",
+    "playtime_forever",
+    "steam_purchase",
+    "refunded",
+    "written_during_early_access",
+    "no_usable_text",
+]
 
 
 def feelings(row: pd.Series) -> dict[str, Any]:
@@ -51,7 +65,7 @@ def game_entry(game: Game, aspects: list[Aspect], aspects_file: Path) -> dict[st
             tree[-1]["subs"].append(entry)
         else:
             tree.append(entry | {"subs": []})
-    return {
+    entry = {
         "app_id": game.app_id,
         "name": game.name,
         "reviews": summary["reviews"],
@@ -59,6 +73,12 @@ def game_entry(game: Game, aspects: list[Aspect], aspects_file: Path) -> dict[st
         "recommended": summary["recommended_share"],
         "aspects": tree,
     }
+    reviews_file = aspects_file.parent / "reviews.parquet"
+    if reviews_file.exists():
+        entry["about"] = review_stats(
+            pd.read_parquet(reviews_file, columns=STATS_COLUMNS)
+        )
+    return entry
 
 
 def write_prototype_data(
