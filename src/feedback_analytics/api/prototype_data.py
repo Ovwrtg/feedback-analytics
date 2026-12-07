@@ -1,9 +1,11 @@
 """The data the website prototype shows (``dashboard/prototype/``).
 
 Collects each counted game's numbers into one file, ``data.js``, which the
-prototype's pages load. It holds counts only, never review text (D14). It's a
-script rather than JSON because browsers don't let a page opened from disk
-fetch a JSON file next to it.
+prototype's pages load: per aspect, the share of reviews mentioning it and,
+once scored, the average score and the share of reviews at each level. It
+holds counts only, never review text (D14). It's a script rather than JSON
+because browsers don't let a page opened from disk fetch a JSON file next to
+it.
 """
 
 import json
@@ -12,6 +14,7 @@ from typing import Any
 
 import pandas as pd
 
+from feedback_analytics.analysis.counting import LEVELS
 from feedback_analytics.aspects.aspect_list import Aspect
 from feedback_analytics.config import Game
 from feedback_analytics.summary import read_summary
@@ -19,17 +22,31 @@ from feedback_analytics.summary import read_summary
 PROTOTYPE_DATA = Path("dashboard/prototype/data.js")
 
 
+def feelings(row: pd.Series) -> dict[str, Any]:
+    """An aspect's average score and the share of its reviews at each level,
+    Hated to Loved; nothing when the game has no scores or nobody mentions it."""
+    if "average_score" not in row or pd.isna(row["average_score"]):
+        return {}
+    return {
+        "average": round(float(row["average_score"]), 2),
+        "levels": [round(float(row[f"share_{v}"]), 4) for v in LEVELS],
+        "mixed": round(float(row["share_mixed"]), 4),
+    }
+
+
 def game_entry(game: Game, aspects: list[Aspect], aspects_file: Path) -> dict[str, Any]:
     """One game: its review counts, and each big aspect with its sub-aspects."""
     summary = read_summary(aspects_file)
-    rate = pd.read_parquet(aspects_file).set_index("aspect")["mention_rate"]
+    table = pd.read_parquet(aspects_file).set_index("aspect")
     tree = []
     for aspect in aspects:
+        row = table.loc[aspect.id]
         entry = {
             "id": aspect.id,
             "name": aspect.name,
-            "rate": round(rate[aspect.id], 4),
-        }
+            "rate": round(row["mention_rate"], 4),
+            "reviews": int(row["reviews"]),
+        } | feelings(row)
         if aspect.is_sub_aspect:
             tree[-1]["subs"].append(entry)
         else:

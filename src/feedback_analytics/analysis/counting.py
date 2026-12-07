@@ -12,45 +12,66 @@ Reads ``<interim_root>/<app_id>/tags.parquet`` and the cleaned reviews in
 
 "All reviews" are those with usable text: a review without any can't mention
 an aspect. Tags whose keyword means something else in this game (flagged by the
-word-sense check) are left out unless `keep_doubtful` is set. Scores (step 6)
-are added to these tables once they exist.
+word-sense check) are left out unless `keep_doubtful` is set.
+
+With step 6's scores (``scores.parquet`` beside the tags, made from the same
+tags), each review and aspect also gets (D7):
+
+- ``score``: the average of the review's tag scores on that aspect, rounded
+  half away from zero (+0.5 is +1, -0.5 is -1), so -2 to +2. A big aspect
+  averages the tags of all its sub-aspects and its own.
+- ``mixed``: the review says both good and bad things about it.
+
+and each aspect of the game: ``average_score``, the mean of those review scores,
+and the share of its reviews at each level (``share_-2`` … ``share_2``) and
+mixed. A review counts once, whatever its length (D3).
 """
 
 import logging
 import time
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from feedback_analytics.aspects.aspect_list import Aspect
-from feedback_analytics.summary import read_summary, write_with_summary
+from feedback_analytics.summary import read_summary, summary_path, write_with_summary
 
 logger = logging.getLogger(__name__)
 
 
+LEVELS = (-2, -1, 0, 1, 2)
+
+
+def round_half_away(values: pd.Series) -> pd.Series:
+    """Round to the nearest whole number, halves away from zero (numpy's own
+    rounding sends +0.5 and -0.5 both to 0)."""
+    return (np.sign(values) * np.floor(np.abs(values) + 0.5)).astype("int8")
+
+
 def review_aspects(tags: pd.DataFrame, aspects: list[Aspect]) -> pd.DataFrame:
     """One row per (review, aspect): sub-aspects as tagged, big aspects from
-    their own tags and their sub-aspects' together."""
+    their own tags and their sub-aspects' together. With a ``score`` column
+    in `tags`, each row also gets the review's score and whether it is mixed."""
     keys = ["app_id", "recommendationid"]
     sentence = keys + ["sentence_index"]
     sub_ids = {aspect.id for aspect in aspects if aspect.is_sub_aspect}
-    subs = (
-        tags[tags["aspect"].isin(sub_ids)]
-        .drop_duplicates(sentence + ["aspect"])
-        .groupby(keys + ["aspect", "big_aspect"], as_index=False)
-        .size()
-    )
-    bigs = (
-        tags.drop_duplicates(sentence + ["big_aspect"])
-        .groupby(keys + ["big_aspect"], as_index=False)
-        .size()
-        .assign(aspect=lambda d: d["big_aspect"])
-    )
-    rows = pd.concat([bigs, subs], ignore_index=True).rename(
-        columns={"size": "sentences"}
-    )
+    scored = "score" in tags.columns
+    subs = tags[tags["aspect"].isin(sub_ids)].drop_duplicates(sentence + ["aspect"])
+    bigs = tags.assign(aspect=tags["big_aspect"])
+    parts = []
+    for table in (bigs, subs):
+        groups = table.groupby(keys + ["aspect", "big_aspect"])
+        rows = groups["sentence_index"].nunique().rename("sentences").to_frame()
+        if scored:
+            rows["score"] = round_half_away(groups["score"].mean())
+            rows["mixed"] = groups["score"].max().gt(0) & groups["score"].min().lt(0)
+        parts.append(rows.reset_index())
+    rows = pd.concat(parts, ignore_index=True)
     rows["level"] = rows["aspect"].map(lambda a: "sub" if a in sub_ids else "big")
     columns = keys + ["aspect", "big_aspect", "level", "sentences"]
+    if scored:
+        columns += ["score", "mixed"]
     return rows[columns].sort_values(keys + ["aspect"], ignore_index=True)
 
 
@@ -60,7 +81,7 @@ def mention_rates(
     """Per aspect of the list, in its order: reviews mentioning it and their
     share of all reviews. Aspects nobody mentions get 0."""
     counts = per_review["aspect"].value_counts()
-    return pd.DataFrame(
+    rates = pd.DataFrame(
         {
             "aspect": [aspect.id for aspect in aspects],
             "big_aspect": [aspect.big_aspect for aspect in aspects],
@@ -68,6 +89,29 @@ def mention_rates(
             "reviews": [int(counts.get(aspect.id, 0)) for aspect in aspects],
         }
     ).assign(mention_rate=lambda d: d["reviews"] / max(n_reviews, 1))
+    if "score" not in per_review.columns:
+        return rates
+    by_aspect = per_review.groupby("aspect")
+    feelings = pd.DataFrame({"average_score": by_aspect["score"].mean()})
+    shares = pd.crosstab(per_review["aspect"], per_review["score"], normalize="index")
+    for level in LEVELS:
+        feelings[f"share_{level}"] = shares.get(level, 0.0)
+    feelings["share_mixed"] = by_aspect["mixed"].mean()
+    # Aspects nobody mentions have no feelings: NaN, never 0 (D7).
+    return rates.join(feelings, on="aspect")
+
+
+def current_scores(tags_file: Path) -> Path | None:
+    """The scores beside a tags table, if they were made from these tags."""
+    scores_file = tags_file.with_name("scores.parquet")
+    if not summary_path(scores_file).exists():
+        logger.warning("No scores yet: mentions counted, feelings left out")
+        return None
+    made_from = read_summary(scores_file).get("tags_finished_at")
+    if made_from != read_summary(tags_file).get("finished_at"):
+        logger.warning("Scores are from older tags: run score-tags again")
+        return None
+    return scores_file
 
 
 def count_aspects(
@@ -86,6 +130,10 @@ def count_aspects(
         logger.warning("No tags for %d, skipped", app_id)
         return None
     tags = pd.read_parquet(tags_file)
+    scores_file = current_scores(tags_file)
+    if scores_file is not None:
+        # The same rows as the tags, with a score each.
+        tags = pd.read_parquet(scores_file)
     doubtful = tags["doubtful_sense"] if "doubtful_sense" in tags else None
     n_doubtful = 0 if doubtful is None else int(doubtful.sum())
     if doubtful is not None and not keep_doubtful:
@@ -104,6 +152,7 @@ def count_aspects(
         "tagger": read_summary(tags_file)["tagger"],
         "doubtful_tags": n_doubtful,
         "doubtful_tags_kept": keep_doubtful,
+        "scores": None if scores_file is None else str(scores_file),
     }
     write_with_summary(
         per_review,
