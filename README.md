@@ -7,6 +7,8 @@
 
 <p align="center"><strong>What players like and dislike about each part of a game, from their Steam reviews.</strong></p>
 
+<p align="center"><a href="https://prismatic.ovwrtg.com"><strong>See it live: prismatic.ovwrtg.com</strong></a></p>
+
 <p align="center">
   <a href="https://github.com/Ovwrtg/feedback-analytics/actions/workflows/ci.yml"><img src="https://github.com/Ovwrtg/feedback-analytics/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/Ovwrtg/feedback-analytics/releases"><img src="https://img.shields.io/github/v/release/Ovwrtg/feedback-analytics" alt="Release"></a>
@@ -36,7 +38,7 @@ simply where the first data comes from.
 **Version 0.1** is the first: every step works from start to finish, with the
 simplest method at each one. More games are coming.
 
-**Not live.** Everything runs on one home computer, so the numbers don't
+**Updated monthly.** Everything runs on one home computer, so the numbers don't
 update as new reviews arrive: each game's reviews are downloaded and processed
 again about once a month. New games are added the same way, over time.
 
@@ -56,7 +58,7 @@ Eight steps. Here is one made-up review going through them:
 | 5 | Tag | Each sentence gets the aspects it talks about: none, one or several. A verdict like "10/10" is about the whole game and gets none. | Combat, Soundtrack, Graphics, Frame rate, Price. "10/10." gets none. |
 | 6 | Score | For each sentence and aspect, how the player feels, from −2 (hated) to +2 (loved). Each aspect is judged on its own, so one sentence can love the graphics and hate the frame rate. | Combat +2, Soundtrack +1, Graphics +1, Frame rate −2, Price +2. |
 | 7 | Count | One vote per review and aspect. For each game: how many reviews mention each aspect, and how they feel about it. | Gameplay +2, Sound +1, Graphics +1, Performance −2, Value +2. |
-| 8 | Publish | The website shows the results. Steps 1 to 7 run ahead of time, so the site itself runs no AI. | |
+| 8 | Publish | [The website](https://prismatic.ovwrtg.com) shows the results. Steps 1 to 7 run ahead of time, so the site itself runs no AI. | |
 
 In version 0.1, keywords find the aspects, and two ready-made language models
 judge the feeling: one says whether a sentence is good or bad about an aspect,
@@ -122,7 +124,7 @@ about:
 - **0.2, checked and improved:** hand-labelled test sets, better tagging
   (including each game's own names), a scoring model trained on Steam
   sentences, and accuracy figures here.
-- **1.0, the website online:** one page per game, and a page on how it works.
+- **1.0, the website finished:** what 0.2 finds, on every game's page.
 - **After that:** more games, added without changing any code.
 
 ## How it's built
