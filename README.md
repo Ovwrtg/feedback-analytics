@@ -27,19 +27,18 @@ price. It reads every English review a game has, works out which parts of the
 game each sentence talks about and how the player feels about each one, then
 adds it all up into one page per game.
 
+![The page for Cyberpunk 2077: each part of the game with how players feel about it, from loved to hated, and how many reviews mention it](docs/screenshots/game-page.jpg)
+
 Under the hood it is a **customer feedback analytics pipeline** (aspect-based
 sentiment analysis): nothing in it is specific to games or to Steam, which is
 simply where the first data comes from.
 
 **Version 0.1** is the first: every step works from start to finish, with the
-simplest method at each one. More games are coming, and the website goes
-online with version 1.0.
+simplest method at each one. More games are coming.
 
 **Not live.** Everything runs on one home computer, so the numbers don't
 update as new reviews arrive: each game's reviews are downloaded and processed
 again about once a month. New games are added the same way, over time.
-
-<!-- TODO: a screenshot of a game page, saved in docs/ -->
 
 ## How it works
 
@@ -65,8 +64,37 @@ the other how strongly.
 
 ## Results
 
-<!-- TODO, after the full scoring run: which aspects players talk about most,
-     across games, and a first chart (reports/figures/). -->
+Version 0.1 covers **26 games**: 7.8 million English reviews, cut into 20
+million sentences, with 9.0 million mentions of an aspect, each one scored.
+About a third of reviews (34%) mention at least one aspect; the rest are mostly
+verdicts like "great game, 10/10".
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="reports/figures/feelings-dark.png">
+  <img src="reports/figures/feelings-light.png" alt="A grid of 26 games by 8 aspects, each cell the average feeling of the reviews that mention it, from −2 (hated, orange) to +2 (loved, blue). Graphics and Sound and music are blue almost everywhere, Performance and bugs orange almost everywhere.">
+</picture>
+
+What stands out:
+
+- **Players talk most about Gameplay and Story and world** (15% and 14% of a
+  game's reviews, on average), least about Sound and music (3%).
+- **Graphics and sound are liked almost everywhere**, even in the games
+  players recommend least: TEKKEN 8 is recommended by 57%, yet both score +1.0.
+- **Performance and bugs is disliked almost everywhere**, because people
+  mostly bring it up to complain. Only Hades and Balatro lean positive.
+- **Developer and support splits games the most**: +1.0 for Stardew Valley,
+  −1.0 for Overwatch 2 and Apex Legends. In the six least recommended games
+  it is negative every time, while their graphics and sound are mostly positive.
+
+**How good is it?** On 500 sentence-aspect pairs labelled by hand, the scores
+get the direction (good, neutral or bad) right **75%** of the time, and point
+the opposite way only 3% of the time; most mistakes are "liked" read as
+neutral, or the other way round. When the direction is right, the strength
+(liked or loved) matches 65% of the time. Two people labelling the same pairs
+agreed on the direction 71% of the time (on 24 pairs, a small sample), so the
+models are not far from what people manage. These pairs were also used to
+choose between models, so version 0.2 adds a separate test set for the final
+figures.
 
 ## Known limitations
 
