@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game · Prismatic</title>
+<!--
+  One game's page (D19), for any game in data.js: game.html?app=<app_id>.
+  Real: how often each aspect comes up in the game's reviews (step 5's first
+  tagger, keywords, not checked yet), how players feel about it (step 6's
+  first scorer, two ready-made models, checked against hand labels) and the
+  recommended share. Not yet: each game's own topics (D8).
+-->
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="about.css">
+</head>
+<body>
+<div class="backdrop"></div>
+
+<header class="site">
+  <a class="logo" href="index.html">Prismatic</a>
+  <nav><a href="index.html">Games</a><a href="how-it-works.html">How it works</a></nav>
+</header>
+
+<div class="layout" id="page"></div>
+
+<script src="logo.js"></script>
+<script src="data.js"></script>
+<script src="about.js"></script>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const art = (id, kind) =>
+  `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/${kind}.jpg`;
+
+// Simple line icons, 24x24, one per big aspect.
+const ICONS = {
+  gameplay: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.8" r=".6"/>',
+  story_world: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  graphics: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
+  sound: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  performance_bugs: '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/>',
+  multiplayer: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2A5 5 0 0 1 21 19"/>',
+  value: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
+  developer: '<path d="M4 5h16v11H9l-5 4z"/>',
+};
+// Each big aspect's colour (D23), the same as in the logo.
+const COLOURS = {
+  gameplay: "#3a7bd5", story_world: "#8e44ad", graphics: "#16a085", sound: "#d35400",
+  performance_bugs: "#c0392b", multiplayer: "#c2417f", value: "#27ae60", developer: "#d4a017",
+};
+// What each big aspect covers, in a few words for the card.
+const WHAT = {
+  gameplay: "How it plays: combat, controls, difficulty",
+  story_world: "The story, the world and exploring it, the mood",
+  graphics: "Visuals, art style, animations",
+  sound: "Soundtrack, sound effects, voice acting",
+  performance_bugs: "Frame rate, crashes, glitches, servers",
+  multiplayer: "Co-op, PvP, matchmaking, other players",
+  value: "Price, how much there is to do, DLC",
+  developer: "The studio, updates, mods, accounts",
+};
+// Below this share of reviews a sub-aspect is greyed out: few players talk
+// about it (D8). The real threshold is chosen at M6.
+const FEW = 0.02;
+// The three least mentioned aspects are folded behind a "Show more" button,
+// unless at least this share of reviews mentions them.
+const FOLD_COUNT = 3;
+const FOLD_BELOW = 0.05;
+// Below this many reviews, a verdict would be mostly chance: none is shown.
+const FEW_TO_JUDGE = 50;
+
+const pct = rate => rate >= 0.1 ? `${Math.round(100 * rate)}%` : `${(100 * rate).toFixed(1)}%`;
+const byRate = (a, b) => b.rate - a.rate;
+// Best and worst first: aspects without a verdict go last, by mentions.
+const judged = a => a.average !== undefined && a.reviews >= FEW_TO_JUDGE;
+const byFeeling = sign => (a, b) =>
+  (judged(b) - judged(a)) || (judged(a) ? sign * (b.average - a.average) : 0) || byRate(a, b);
+const SORTS = {
+  talked: { label: "Most talked about", order: byRate },
+  best: { label: "Best first", order: byFeeling(1) },
+  worst: { label: "Worst first", order: byFeeling(-1) },
+};
+
+// How players feel: the average of the reviews' scores (-2 hated .. +2 loved)
+// as a word, and the share of reviews at each level as a five-part bar.
+const LEVELS = [
+  { word: "Hated", cls: "l0" }, { word: "Disliked", cls: "l1" }, { word: "Neutral", cls: "l2" },
+  { word: "Liked", cls: "l3" }, { word: "Loved", cls: "l4" },
+];
+function verdict(average) {
+  if (average >= 1.0) return { word: "Loved", cls: "l4" };
+  if (average >= 0.4) return { word: "Liked", cls: "l3" };
+  if (average > -0.4) return { word: "Mixed", cls: "l2" };
+  if (average > -1.0) return { word: "Disliked", cls: "l1" };
+  return { word: "Hated", cls: "l0" };
+}
+const signed = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1);
+const AVG_HELP = "Average of the reviews' feelings, from −2 (hated) to +2 (loved)";
+const levelsBar = levels =>
+  `<div class="levels">${levels.map((v, i) => v > 0
+    ? `<i class="${LEVELS[i].cls}" style="width:${(100 * v).toFixed(1)}%" title="${LEVELS[i].word} ${Math.round(100 * v)}%"></i>`
+    : "").join("")}</div>`;
+const levelsKey = levels => {
+  const good = levels[3] + levels[4], bad = levels[0] + levels[1];
+  // Same order as the bar: bad on the left, good on the right.
+  return `<div class="levels-key"><span><b>${Math.round(100 * bad)}%</b> disliked it</span><span><b>${Math.round(100 * good)}%</b> liked it</span></div>`;
+};
+// `mentions`: the card's "23% of reviews", shown on the verdict's line.
+function feelingHtml(a, small, mentions = "") {
+  if (a.reviews < FEW_TO_JUDGE) return `<div class="feeling none"><div class="verdict-row"><span>Too few mentions</span>${mentions}</div></div>`;
+  if (a.average === undefined) return `<div class="feeling none"><div class="verdict-row"><span>Not scored yet</span>${mentions}</div></div>`;
+  const v = verdict(a.average);
+  return `<div class="feeling">
+    <div class="verdict-row"><div class="verdict ${v.cls}">${v.word}<span class="avg" title="${AVG_HELP}">${signed(a.average)}</span></div>${mentions}</div>
+    ${levelsBar(a.levels)}${small ? "" : levelsKey(a.levels)}
+  </div>`;
+}
+
+function subHtml(s) {
+  return `<div class="sub${s.rate < FEW ? " few" : ""}">
+    <div class="s-name">${esc(s.name)}<span class="s-pct">${pct(s.rate)} of reviews</span></div>
+    ${feelingHtml(s, true)}
+  </div>`;
+}
+
+function cardHtml(a, order, open) {
+  const hasSubs = a.subs.length > 0;
+  return `<article class="card${hasSubs ? " has-subs" : ""}${open ? " open" : ""}" data-id="${a.id}" style="--aspect:${COLOURS[a.id] || "var(--talk)"}">
+    <div class="card-main"${hasSubs ? ` tabindex="0" role="button" aria-expanded="${open}"` : ""}>
+      <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[a.id] || ""}</svg></div>
+      <div>
+        <h3>${esc(a.name)}</h3>
+        <div class="what">${WHAT[a.id] || ""}</div>
+        ${hasSubs ? `<div class="meta"><span class="open-hint">${a.subs.length} sub-aspects</span></div>` : ""}
+      </div>
+      ${feelingHtml(a, false, `<span class="mentions"><b>${pct(a.rate)}</b> of reviews</span>`)}
+    </div>
+    ${hasSubs ? `<div class="subs">${[...a.subs].sort(order).map(subHtml).join("")}</div>` : ""}
+  </article>`;
+}
+
+// What the reader chose: the order, whether folded aspects show, open cards.
+const view = { sort: "talked", more: false, open: new Set() };
+
+function cardsHtml(g) {
+  const byMentions = [...g.aspects].sort(byRate);
+  const folded = new Set(byMentions.slice(-FOLD_COUNT)
+    .filter(a => a.rate < FOLD_BELOW).map(a => a.id));
+  const order = SORTS[view.sort].order;
+  const card = a => cardHtml(a, order, view.open.has(a.id));
+  const shown = g.aspects.filter(a => !folded.has(a.id)).sort(order);
+  const hidden = g.aspects.filter(a => folded.has(a.id)).sort(order);
+  if (!hidden.length) return shown.map(card).join("");
+  const button = `<button type="button" class="more" aria-expanded="${view.more}">${
+    view.more ? "Show fewer" : `Show ${hidden.length} more, less talked about`}</button>`;
+  return shown.map(card).join("") + button + (view.more ? hidden.map(card).join("") : "");
+}
+
+function gameHtml(g) {
+  const rec = Math.round(100 * g.recommended);
+  const sorts = Object.entries(SORTS).map(([key, s]) =>
+    `<option value="${key}"${key === view.sort ? " selected" : ""}>${s.label}</option>`).join("");
+  return `
+    <aside class="game">
+      <img class="cover" alt="${esc(g.name)} cover" src="${art(g.app_id, "library_600x900")}">
+      <div><h1>${esc(g.name)}</h1></div>
+      <div class="overall">
+        <div class="big">${rec}%<small>recommend it</small></div>
+        <div class="bar"><i class="g" style="width:${rec}%"></i><i class="b" style="width:${100 - rec}%"></i></div>
+        <p>From ${g.reviews.toLocaleString("en")} English reviews on Steam</p>
+      </div>
+    </aside>
+    <main>
+      <h2 class="section-title">What players talk about</h2>
+      <p class="section-sub">How players feel about each part of the game, and how
+        many of their reviews mention it. Open a card to see its sub-aspects.</p>
+      <div class="toolbar"><label class="order">Order <select id="order">${sorts}</select></label></div>
+      <div class="cards" id="cards">${cardsHtml(g)}</div>
+      <p class="note">${Math.round(100 * g.mentioning_any / g.reviews)}% of reviews mention
+        at least one of these; the rest are mostly verdicts like "great game, 10/10".
+        A review counts once for each aspect, however much it says about it.
+        The word is the average feeling of the reviews that mention it.</p>
+      ${aboutHtml(g)}
+    </main>`;
+}
+
+const id = Number(new URLSearchParams(location.search).get("app"));
+const game = DATA.games.find(g => g.app_id === id);
+const page = document.getElementById("page");
+if (!game) {
+  page.innerHTML = `<main><h1 class="section-title">Game not found</h1>
+    <p class="section-sub">It isn't on the site yet. <a href="index.html">See all games</a>.</p></main>`;
+} else {
+  document.title = `${game.name} · Prismatic`;
+  document.documentElement.style.setProperty("--hero", `url("${art(game.app_id, "library_hero")}")`);
+  page.innerHTML = gameHtml(game);
+}
+
+function toggle(main) {
+  const card = main.closest(".card.has-subs");
+  if (!card) return;
+  const open = card.classList.toggle("open");
+  main.setAttribute("aria-expanded", String(open));
+  if (open) view.open.add(card.dataset.id); else view.open.delete(card.dataset.id);
+}
+const redraw = () => { document.getElementById("cards").innerHTML = cardsHtml(game); };
+page.addEventListener("click", e => {
+  if (e.target.closest(".more")) {
+    view.more = !view.more;
+    redraw();
+    return;
+  }
+  const main = e.target.closest(".card-main");
+  if (main) toggle(main);
+});
+page.addEventListener("change", e => {
+  if (e.target.id === "order") { view.sort = e.target.value; redraw(); }
+});
+page.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches(".card-main")) {
+    e.preventDefault(); toggle(e.target);
+  }
+});
+</script>
+</body>
+</html>

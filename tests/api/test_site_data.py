@@ -1,6 +1,6 @@
 import pandas as pd
 
-from feedback_analytics.api.prototype_data import feelings
+from feedback_analytics.api.site_data import feelings
 
 
 def test_feelings_gives_the_average_and_each_level_hated_to_loved():

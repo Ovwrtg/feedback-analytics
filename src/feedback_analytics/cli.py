@@ -12,7 +12,7 @@ import httpx
 
 from feedback_analytics.analysis.counting import count_aspects
 from feedback_analytics.analysis.figures import FIGURES, plot_results
-from feedback_analytics.api.prototype_data import PROTOTYPE_DATA, write_prototype_data
+from feedback_analytics.api.site_data import SITE_DATA, write_site_data
 from feedback_analytics.aspects.aspect_list import ASPECTS_FILE, load_aspects
 from feedback_analytics.aspects.check import (
     CHECK_FILE,
@@ -222,13 +222,13 @@ def main(argv: list[str] | None = None) -> None:
     plot.add_argument("--output-dir", type=Path, default=FIGURES)
 
     export = commands.add_parser(
-        "export-prototype",
+        "export-site",
         parents=[common],
-        help="write the counted games' numbers for the website prototype",
+        help="write the counted games' numbers for the website (site/data.js)",
     )
     export.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
     export.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
-    export.add_argument("--output", type=Path, default=PROTOTYPE_DATA)
+    export.add_argument("--output", type=Path, default=SITE_DATA)
 
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -341,9 +341,9 @@ def main(argv: list[str] | None = None) -> None:
         ):
             logging.info("Written: %s", path)
 
-    if args.command == "export-prototype":
+    if args.command == "export-site":
         aspects = load_aspects(args.aspects_file)
-        output = write_prototype_data(games, aspects, args.processed_dir, args.output)
+        output = write_site_data(games, aspects, args.processed_dir, args.output)
         logging.info("Written: %s", output)
 
     if args.command == "check-senses":

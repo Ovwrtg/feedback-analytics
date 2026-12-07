@@ -1,0 +1,37 @@
+/* "About the reviews" on a game's page: facts about the reviews themselves. */
+.about { margin-top: 56px; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile-stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.tile-stat .v { font: 700 32px/1 var(--head); }
+.tile-stat .k { color: var(--ink-2); font-size: 14px; margin-top: 6px; }
+.tile-stat .s { color: var(--ink-3); font-size: 13px; margin-top: 2px; }
+
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.chart { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+.chart.wide { grid-column: 1 / -1; }
+.chart h3 { font: 700 20px/1.1 var(--head); margin: 0 0 2px; letter-spacing: 0.01em; }
+.chart .chart-sub { color: var(--ink-3); font-size: 13px; margin: 0 0 12px; }
+
+/* Bars: one neutral colour (how often), rounded at the data end, anchored on
+   a hairline baseline, 2px apart. */
+.bars { display: flex; align-items: flex-end; height: 120px; border-bottom: 1px solid var(--line); }
+.bars .b { flex: 1; display: flex; align-items: flex-end; height: 100%; min-width: 0; cursor: default; }
+.bars .b i { display: block; width: 100%; background: var(--talk); border-radius: 4px 4px 0 0; min-height: 1px; }
+.bars .b:hover i, .bars .b:focus i { background: #f3ead6; }
+.bars .b:focus { outline: none; }
+.axis { display: flex; color: var(--ink-3); font-size: 12px; margin-top: 6px; }
+.axis span { flex: 1; text-align: center; min-width: 0; }
+.axis span small { display: block; color: var(--ink-2); font-size: 12px; }
+.time-axis { position: relative; height: 18px; color: var(--ink-3); font-size: 12px; margin-top: 6px; }
+.time-axis span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.chart .fact { color: var(--ink-2); font-size: 14px; margin: 12px 0 0; }
+.chart .fact b { color: var(--ink); }
+
+.tip {
+  position: fixed; z-index: 20; pointer-events: none; display: none;
+  background: #1d1b24; border: 1px solid var(--line); border-radius: 8px;
+  padding: 6px 10px; font-size: 13px; color: var(--ink); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+@media (max-width: 960px) { .charts { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

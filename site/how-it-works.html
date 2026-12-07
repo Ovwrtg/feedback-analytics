@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · Prismatic</title>
+<!--
+  The "How it works" page: the 8 steps for players, with one made-up review
+  (never a real one) followed through them. Shares its wording with the
+  README's "How it works" section. Page-only styles are below; the shared
+  look is in style.css.
+-->
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<style>
+  .how { max-width: 1080px; margin: 0 auto; padding: 24px 32px 96px; }
+  .intro h1 { font: 700 52px/1 var(--head); text-transform: uppercase; letter-spacing: 0.02em; margin: 16px 0 12px; }
+  .intro p { color: var(--ink-2); font-size: 18px; max-width: 62ch; margin: 0 0 10px; }
+  .intro .now { color: var(--ink-3); font-size: 15px; }
+  .intro .now b { color: var(--ink); font-weight: 600; }
+
+  .steps { list-style: none; padding: 0; margin: 48px 0 0; display: grid; gap: 20px; }
+  .step {
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 36px; align-items: center;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 28px 32px;
+  }
+  .step .num {
+    display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    border: 1px solid var(--line); color: var(--ink-2); font: 700 18px/1 var(--head); margin-bottom: 10px;
+  }
+  .step h2 { font: 700 30px/1.05 var(--head); text-transform: uppercase; letter-spacing: 0.03em; margin: 0 0 8px; }
+  .step p { color: var(--ink-2); margin: 0 0 8px; }
+  .step .aside { color: var(--ink-3); font-size: 14px; }
+
+  .visual { display: grid; gap: 10px; }
+  .review, .sentence, .row {
+    background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+  }
+  .review .top { display: flex; align-items: center; gap: 10px; color: var(--good); font-weight: 600; margin-bottom: 6px; }
+  .review .top svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .review .top small { color: var(--ink-3); font-weight: 400; margin-left: auto; font-size: 13px; }
+  .review q { quotes: none; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .row.out { opacity: 0.55; }
+  .row .txt { min-width: 0; }
+  .pill { flex: none; font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .pill.keep { background: rgba(78, 168, 238, 0.16); color: #9fd0f5; }
+  .pill.skip { background: rgba(255, 255, 255, 0.07); color: var(--ink-2); }
+
+  .sentence { display: grid; gap: 8px; }
+  .sentence .n { color: var(--ink-3); font-size: 13px; }
+  mark {
+    color: inherit; background: color-mix(in srgb, var(--a) 28%, transparent);
+    border-bottom: 2px solid var(--a); border-radius: 4px; padding: 0 3px;
+  }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
+    padding: 3px 10px; border-radius: 999px;
+    background: color-mix(in srgb, var(--a) 22%, transparent);
+    color: color-mix(in srgb, var(--a) 40%, white);
+  }
+  .tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--a); }
+  .none { color: var(--ink-3); font-size: 13px; font-style: italic; }
+
+  .lvl { font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; color: #0e0d12; white-space: nowrap; }
+  .lvl.l4 { background: var(--good); } .lvl.l3 { background: #9fd0f5; } .lvl.l2 { background: #6f6c78; color: var(--ink); }
+  .lvl.l1 { background: #f2b48a; } .lvl.l0 { background: var(--bad); }
+  .scored { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+  .aspects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .aspect {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px;
+    background: color-mix(in srgb, var(--a) 14%, transparent); font-weight: 600;
+  }
+  .aspect span:first-child {
+    width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; flex: none;
+    background: color-mix(in srgb, var(--a) 30%, transparent); color: color-mix(in srgb, var(--a) 45%, white);
+  }
+  .aspect svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .votes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .real { border-left: 4px solid var(--a); }
+  .real h3 { font: 700 24px/1.1 var(--head); margin: 0; }
+  .real .src { color: var(--ink-3); font-size: 13px; margin-top: 2px; }
+  .real .src a { color: var(--ink-2); }
+  .real .verdict { font: 700 26px/1 var(--head); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 10px; }
+  .real .verdict.l4 { color: var(--good); } .real .verdict.l3 { color: #9fd0f5; } .real .verdict.l2 { color: #c9c6cf; }
+  .real .verdict.l1 { color: #f2b48a; } .real .verdict.l0 { color: var(--bad); }
+
+  .flow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .flow .box { padding: 10px 14px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); font-weight: 600; }
+  .flow .box small { display: block; color: var(--ink-3); font-weight: 400; font-size: 13px; }
+  .flow .arrow { color: var(--ink-3); }
+
+  .honest { margin-top: 56px; }
+  .honest .cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 18px; }
+  .honest .col { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .honest h3 { font: 700 22px/1.1 var(--head); margin: 0 0 6px; }
+  .honest .col p { color: var(--ink-2); margin: 0; font-size: 15px; }
+
+  @media (max-width: 860px) {
+    .how { padding: 16px 20px 72px; }
+    .intro h1 { font-size: 40px; }
+    .step { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 22px 20px; }
+    .honest .cols { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 480px) {
+    .aspects { grid-template-columns: 1fr; }
+    /* The shared header is too wide for a phone; style.css can take this later. */
+    header.site { padding: 16px 20px; gap: 12px; }
+    .logo .word { font-size: 24px; }
+    nav a { margin-left: 14px; white-space: nowrap; }
+    .notice { margin: 0 12px 8px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <a class="logo" href="index.html">Prismatic</a>
+  <nav><a href="index.html">Games</a><a href="how-it-works.html" aria-current="page">How it works</a></nav>
+</header>
+
+<main class="how">
+
+  <section class="intro">
+    <h1>How it works</h1>
+    <p>Steam tells you whether players recommend a game. Prismatic tells you what they actually think of each part of it: the combat, the story, the servers, the price.</p>
+    <p>It reads every English review a game has on Steam, works out what each sentence talks about and how the player feels about it, then adds it all up. Here is one made-up review going through every step.</p>
+    <p class="now" id="now"></p>
+  </section>
+
+  <ol class="steps">
+
+    <li class="step" style="--a: var(--good)">
+      <div>
+        <div class="num">1</div>
+        <h2>Download</h2>
+        <p>We collect every English review the game has on Steam, with whether the player recommends it and how long they played.</p>
+        <p class="aside">Each download is kept as it came, so every later step can be redone from it.</p>
+      </div>
+      <div class="visual">
+        <div class="review">
+          <div class="top">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H3V10z"/><path d="M7 10l4-8a3 3 0 0 1 3 3v4h6a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 18.6 21H7"/></svg>
+            Recommended <small>38 hours played</small>
+          </div>
+          <q>Combat feels amazing and the soundtrack is great. Great graphics, but the frame rate drops all the time. Worth every penny. 10/10.</q>
+        </div>
+      </div>
+    </li>
+
+    <li class="step">
+      <div>
+        <div class="num">2</div>
+        <h2>Clean</h2>
+        <p>We set aside what can't be read as a review: empty ones, pictures drawn with characters, reviews that aren't in English. Nothing is rewritten.</p>
+      </div>
+      <div class="visual">
+        <div class="row"><span class="txt">Combat feels amazing and the soundtrack is great…</span><span class="pill keep">Kept</span></div>
+        <div class="row out"><span class="txt">░░▒▒▓▓██▓▓▒▒░░</span><span class="pill skip">Set aside: a drawing</span></div>
+        <div class="row out"><span class="txt">Muy buen juego, lo recomiendo.</span><span class="pill skip">Left out: not English</span></div>
+      </div>
+    </li>
+
+    <li class="step">
+      <div>
+        <div class="num">3</div>
+        <h2>Split</h2>
+        <p>Each review is cut into sentences, because one review often praises one thing and complains about another.</p>
+      </div>
+      <div class="visual">
+        <div class="sentence"><span class="n">Sentence 1</span>Combat feels amazing and the soundtrack is great.</div>
+        <div class="sentence"><span class="n">Sentence 2</span>Great graphics, but the frame rate drops all the time.</div>
+        <div class="sentence"><span class="n">Sentence 3</span>Worth every penny.</div>
+        <div class="sentence"><span class="n">Sentence 4</span>10/10.</div>
+      </div>
+    </li>
+
+    <li class="step">
+      <div>
+        <div class="num">4</div>
+        <h2>The aspect list</h2>
+        <p>Made once, for every game: 8 big aspects, each with its own sub-aspects (27 in all), like Combat or Difficulty under Gameplay.</p>
+        <p class="aside">Written by hand, then checked against hundreds of thousands of sentences from ten very different games. Every game uses the same list, so games can be compared.</p>
+      </div>
+      <div class="visual aspects" id="aspects"></div>
+    </li>
+
+    <li class="step">
+      <div>
+        <div class="num">5</div>
+        <h2>Tag</h2>
+        <p>Each sentence gets the aspects it talks about: none, one or several. Words like "combat" or "frame rate" point to an aspect.</p>
+        <p class="aside">A sentence that is only a verdict, like "10/10", is about the whole game, not one part of it, so it gets no aspect.</p>
+      </div>
+      <div class="visual">
+        <div class="sentence">
+          <span><mark style="--a:#3a7bd5">Combat</mark> feels amazing and the <mark style="--a:#d35400">soundtrack</mark> is great.</span>
+          <span class="tags"><span class="tag" style="--a:#3a7bd5">Gameplay · Combat</span><span class="tag" style="--a:#d35400">Sound · Soundtrack</span></span>
+        </div>
+        <div class="sentence">
+          <span>Great <mark style="--a:#16a085">graphics</mark>, but the <mark style="--a:#c0392b">frame rate</mark> drops all the time.</span>
+          <span class="tags"><span class="tag" style="--a:#16a085">Graphics</span><span class="tag" style="--a:#c0392b">Performance · Frame rate</span></span>
+        </div>
+        <div class="sentence">
+          <span><mark style="--a:#27ae60">Worth every penny</mark>.</span>
+          <span class="tags"><span class="tag" style="--a:#27ae60">Value · Price</span></span>
+        </div>
+        <div class="sentence">
+          <span>10/10.</span>
+          <span class="none">No aspect: a verdict on the whole game</span>
+        </div>
+      </div>
+    </li>
+
+    <li class="step">
+      <div>
+        <div class="num">6</div>
+        <h2>Score</h2>
+        <p>For each sentence and aspect: how does the player feel? Five levels, from Hated to Loved.</p>
+        <p class="aside">Each aspect is judged on its own, so one sentence can love the graphics and dislike the frame rate.</p>
+      </div>
+      <div class="visual">
+        <div class="row scored"><span class="tag" style="--a:#3a7bd5">Combat</span><span class="lvl l4">Loved</span></div>
+        <div class="row scored"><span class="tag" style="--a:#d35400">Soundtrack</span><span class="lvl l3">Liked</span></div>
+        <div class="row scored"><span class="tag" style="--a:#16a085">Graphics</span><span class="lvl l3">Liked</span></div>
+        <div class="row scored"><span class="tag" style="--a:#c0392b">Frame rate</span><span class="lvl l0">Hated</span></div>
+        <div class="row scored"><span class="tag" style="--a:#27ae60">Price</span><span class="lvl l4">Loved</span></div>
+      </div>
+    </li>
+
+    <li class="step">
+      <div>
+        <div class="num">7</div>
+        <h2>Count</h2>
+        <p>Each review gets one vote per aspect it mentions, however many sentences it spends on it. Then, for each game: how many reviews mention each aspect, and how they feel about it.</p>
+      </div>
+      <div class="visual">
+        <div class="row">
+          <div class="votes">
+            <span class="tag" style="--a:#3a7bd5">Gameplay: Loved</span>
+            <span class="tag" style="--a:#d35400">Sound: Liked</span>
+            <span class="tag" style="--a:#16a085">Graphics: Liked</span>
+            <span class="tag" style="--a:#c0392b">Performance: Hated</span>
+            <span class="tag" style="--a:#27ae60">Value: Loved</span>
+          </div>
+        </div>
+        <div class="row real" id="real" style="display: none"></div>
+      </div>
+    </li>
+
+    <li class="step">
+      <div>
+        <div class="num">8</div>
+        <h2>Publish</h2>
+        <p>Steps 1 to 7 run ahead of time, on a home computer with a graphics card, about once a month. This site only shows the results, so pages load fast and no AI runs while you browse.</p>
+      </div>
+      <div class="visual flow">
+        <div class="box">Reviews<small>from Steam</small></div><span class="arrow" aria-hidden="true">→</span>
+        <div class="box">Steps 1–7<small>a home computer</small></div><span class="arrow" aria-hidden="true">→</span>
+        <div class="box">Prismatic<small>this site</small></div>
+      </div>
+    </li>
+  </ol>
+
+  <section class="honest">
+    <h2 class="section-title">How good is it?</h2>
+    <p class="section-sub">This is the first, simple version of every step. Its answers are checked against sentences labelled by hand, and the next version will be measured and improved.</p>
+    <div class="cols">
+      <div class="col"><h3>Tagging</h3><p>When it names an aspect, it's right about 4 times in 5. But it only knows words from a list, so it still misses more than half of the mentions.</p></div>
+      <div class="col"><h3>Feelings</h3><p>It gets good or bad right about 3 times in 4. How strongly is harder: people disagree on it too.</p></div>
+      <div class="col"><h3>Hard cases</h3><p>Sarcasm, a game's own names (a character, a boss), and words that mean something else in one game, like "bugs" in a game about insects.</p></div>
+    </div>
+  </section>
+
+</main>
+
+<script src="logo.js"></script>
+<script src="data.js"></script>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// The 8 big aspects, their colours (D23) and icons, as on the game pages.
+const ASPECTS = [
+  ["Gameplay", "#3a7bd5", '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".6"/><circle cx="18" cy="13.8" r=".6"/>'],
+  ["Story and world", "#8e44ad", '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>'],
+  ["Graphics", "#16a085", '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'],
+  ["Sound and music", "#d35400", '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>'],
+  ["Performance and bugs", "#c0392b", '<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/>'],
+  ["Multiplayer", "#c2417f", '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2A5 5 0 0 1 21 19"/>'],
+  ["Value", "#27ae60", '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>'],
+  ["Developer and support", "#d4a017", '<path d="M4 5h16v11H9l-5 4z"/>'],
+];
+document.getElementById("aspects").innerHTML = ASPECTS.map(([name, colour, icon]) =>
+  `<div class="aspect" style="--a:${colour}"><span><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg></span><span>${esc(name)}</span></div>`).join("");
+
+// Live totals, from the same file as the game pages.
+const games = DATA.games;
+const reviews = games.reduce((n, g) => n + g.reviews, 0);
+document.getElementById("now").innerHTML =
+  `Right now: <b>${games.length} games</b> and <b>${reviews.toLocaleString("en")} reviews</b>.`;
+
+// One real result for step 7: the most mentioned scored aspect of the
+// scored game with the most reviews. Same verdict words as the game page.
+const COLOURS = Object.fromEntries([
+  ["gameplay", 0], ["story_world", 1], ["graphics", 2], ["sound", 3],
+  ["performance_bugs", 4], ["multiplayer", 5], ["value", 6], ["developer", 7],
+].map(([id, i]) => [id, ASPECTS[i][1]]));
+function verdict(average) {
+  if (average >= 1.0) return { word: "Loved", cls: "l4" };
+  if (average >= 0.4) return { word: "Liked", cls: "l3" };
+  if (average > -0.4) return { word: "Mixed", cls: "l2" };
+  if (average > -1.0) return { word: "Disliked", cls: "l1" };
+  return { word: "Hated", cls: "l0" };
+}
+const scored = games
+  .filter(g => g.aspects.some(a => a.average !== undefined && a.levels))
+  .sort((a, b) => b.reviews - a.reviews)[0];
+if (scored) {
+  const a = scored.aspects.filter(x => x.average !== undefined && x.levels)
+    .sort((x, y) => y.reviews - x.reviews)[0];
+  const v = verdict(a.average);
+  const good = Math.round(100 * (a.levels[3] + a.levels[4]));
+  const bad = Math.round(100 * (a.levels[0] + a.levels[1]));
+  const levels = ["l0", "l1", "l2", "l3", "l4"].map((cls, i) => a.levels[i] > 0
+    ? `<i class="${cls}" style="width:${(100 * a.levels[i]).toFixed(1)}%"></i>` : "").join("");
+  const real = document.getElementById("real");
+  real.style.setProperty("--a", COLOURS[a.id] || "var(--talk)");
+  real.style.display = "block";
+  real.innerHTML = `<h3>${esc(a.name)} in ${esc(scored.name)}</h3>
+    <div class="src">Real numbers: ${a.reviews.toLocaleString("en")} reviews mention it. <a href="game.html?app=${scored.app_id}">See the whole page</a></div>
+    <div class="verdict ${v.cls}">${v.word}</div>
+    <div class="levels">${levels}</div>
+    <div class="levels-key"><span><b>${bad}%</b> disliked it</span><span><b>${good}%</b> liked it</span></div>`;
+}
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
-"""The data the website prototype shows (``dashboard/prototype/``).
+"""The data the website shows (``site/``).
 
 Collects each counted game's numbers into one file, ``data.js``, which the
-prototype's pages load: per aspect, the share of reviews mentioning it and,
+site's pages load: per aspect, the share of reviews mentioning it and,
 once scored, the average score and the share of reviews at each level; and
 facts about the reviews themselves (``review_stats``). It
 holds counts only, never review text (D14). It's a script rather than JSON
@@ -21,7 +21,7 @@ from feedback_analytics.aspects.aspect_list import Aspect
 from feedback_analytics.config import Game
 from feedback_analytics.summary import read_summary
 
-PROTOTYPE_DATA = Path("dashboard/prototype/data.js")
+SITE_DATA = Path("site/data.js")
 # The cleaned table's columns that ``review_stats`` reads.
 STATS_COLUMNS = [
     "review",
@@ -81,11 +81,11 @@ def game_entry(game: Game, aspects: list[Aspect], aspects_file: Path) -> dict[st
     return entry
 
 
-def write_prototype_data(
+def write_site_data(
     games: list[Game],
     aspects: list[Aspect],
     processed_root: Path,
-    output: Path = PROTOTYPE_DATA,
+    output: Path = SITE_DATA,
 ) -> Path:
     """Write every counted game's entry to ``data.js``; games not counted yet
     are left out."""
@@ -97,7 +97,7 @@ def write_prototype_data(
     output.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps({"games": entries}, indent=1, ensure_ascii=False)
     output.write_text(
-        "// Written by `feedback-analytics export-prototype`; don't edit.\n"
+        "// Written by `feedback-analytics export-site`; don't edit.\n"
         f"const DATA = {text};\n"
     )
     return output

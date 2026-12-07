@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Games · Prismatic</title>
+<!--
+  Home page of the site (D19): every game we have, as a grid of covers.
+  The numbers come from data.js, written by `feedback-analytics export-site`.
+  Covers load from Steam's servers; the fonts are served from fonts/.
+-->
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site">
+  <a class="logo" href="index.html">Prismatic</a>
+  <nav><a href="index.html">Games</a><a href="how-it-works.html">How it works</a></nav>
+</header>
+<p class="notice">Version 0.1.0. More games coming soon.</p>
+
+<main class="home">
+  <h1 class="section-title">Games</h1>
+  <p class="section-sub">What players talk about in each game's Steam reviews. Pick a game.</p>
+
+  <div class="controls">
+    <input id="search" type="search" placeholder="Search for a game…" autocomplete="off"
+      aria-label="Search for a game">
+    <select id="genre" aria-label="Genre">
+      <option value="">All games</option>
+      <option disabled>Genres: coming soon</option>
+    </select>
+    <select id="sort" aria-label="Sort by">
+      <option value="reviews">Most reviews</option>
+      <option value="recommended">Most recommended</option>
+      <option value="name">Name, A to Z</option>
+    </select>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden></p>
+</main>
+
+<script src="logo.js"></script>
+<script src="data.js"></script>
+<script>
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const cover = id =>
+  `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg`;
+const pageOf = game => `game.html?app=${game.app_id}`;
+// "212k", "1.2M": a rough size reads easier than the exact count.
+const roughly = n => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}k`;
+
+const SORTS = {
+  reviews: (a, b) => b.reviews - a.reviews,
+  recommended: (a, b) => b.recommended - a.recommended,
+  name: (a, b) => a.name.localeCompare(b.name),
+};
+
+const search = document.getElementById("search");
+const sort = document.getElementById("sort");
+
+// Case and accents don't matter, nor spaces and punctuation: "civ 6" won't
+// find "Civilization VI", but "civilization" and "red dead" will.
+const plain = s => s.normalize("NFD").replace(/[^a-z0-9]/gi, "").toLowerCase();
+
+function shown() {
+  const query = plain(search.value);
+  return DATA.games
+    .filter(g => plain(g.name).includes(query))
+    .sort(SORTS[sort.value]);
+}
+
+function render() {
+  const games = shown();
+  document.getElementById("grid").innerHTML = games.map(g => `
+    <a class="tile" href="${pageOf(g)}">
+      <img src="${cover(g.app_id)}" alt="">
+      <h3>${esc(g.name)}</h3>
+      <div class="meta"><b>${Math.round(100 * g.recommended)}%</b> recommend · ${roughly(g.reviews)} reviews</div>
+    </a>`).join("");
+  const empty = document.getElementById("empty");
+  empty.hidden = games.length > 0;
+  empty.textContent = `“${search.value.trim()}” isn't on the site yet, sorry.`;
+}
+
+search.addEventListener("input", render);
+sort.addEventListener("change", render);
+// Enter opens the first game that matches.
+search.addEventListener("keydown", e => {
+  const first = shown()[0];
+  if (e.key === "Enter" && first && search.value.trim()) location.href = pageOf(first);
+});
+render();
+</script>
+</body>
+</html>
