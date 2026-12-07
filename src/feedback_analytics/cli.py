@@ -39,6 +39,7 @@ from feedback_analytics.evaluation.labelling import (
     write_batch,
     write_pages,
 )
+from feedback_analytics.evaluation.score_check import check_scores
 from feedback_analytics.ingest.reviews_download import download_reviews
 from feedback_analytics.processing.clean_reviews import clean_reviews
 from feedback_analytics.processing.segment_reviews import segment_reviews
@@ -177,6 +178,25 @@ def main(argv: list[str] | None = None) -> None:
         help="score again games already scored from the same tags and models",
     )
 
+    checks = commands.add_parser(
+        "check-scores",
+        help="compare step 6's scores with the hand-labelled scoring batches; "
+        "writes the labels (IDs only) and a report to eval/",
+    )
+    checks.add_argument("--labelling-dir", type=Path, default=LABELLING_DIR)
+    checks.add_argument(
+        "--answers-dir", type=Path, default=LABELLING_DIR / "answers_ousia"
+    )
+    checks.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
+    checks.add_argument(
+        "--labels-output", type=Path, default=Path("eval/labels/dev/scores.csv")
+    )
+    checks.add_argument(
+        "--report", type=Path, default=Path("eval/results/scores_m4.json")
+    )
+    checks.add_argument("--games-file", type=Path, default=GAMES_FILE)
+    checks.add_argument("--game", type=int, default=None, help=argparse.SUPPRESS)
+
     count = commands.add_parser(
         "count-aspects",
         parents=[common],
@@ -272,6 +292,24 @@ def main(argv: list[str] | None = None) -> None:
                 )
                 if output:
                     logging.info("Done: %s", output)
+
+    if args.command == "check-scores":
+        report = check_scores(
+            args.labelling_dir,
+            args.answers_dir,
+            args.interim_dir,
+            args.labels_output,
+            args.report,
+        )
+        for person, m in report["by_person"].items():
+            logging.info(
+                "%s: %d pairs, direction right %.0f%%, strength right %.0f%%",
+                person,
+                m["pairs"],
+                100 * m["direction_right"],
+                100 * m["strength_right"],
+            )
+        logging.info("Written: %s and %s", args.labels_output, args.report)
 
     if args.command == "count-aspects":
         aspects = load_aspects(args.aspects_file)
