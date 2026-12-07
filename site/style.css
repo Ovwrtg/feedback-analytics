@@ -53,9 +53,10 @@ header.site {
 .logo .line i { flex: 1; height: 4px; border-radius: 2px; }
 nav a { color: var(--ink-2); text-decoration: none; margin-left: 28px; font-weight: 500; }
 nav a:hover { color: var(--ink); }
+nav { white-space: nowrap; }
 
 .notice {
-  max-width: 1176px; margin: 0 auto 8px; padding: 8px 14px;
+  max-width: min(1176px, calc(100% - 64px)); margin: 0 auto 8px; padding: 8px 14px;
   background: rgba(243, 166, 107, 0.12); border: 1px solid rgba(243, 166, 107, 0.3);
   border-radius: 10px; color: #f5c9a3; font-size: 14px;
 }
@@ -198,4 +199,22 @@ nav a:hover { color: var(--ink); }
   .icon { width: 48px; height: 48px; }
   .subs { padding-left: 22px; }
   .sub { grid-template-columns: 1fr; gap: 8px; }
+}
+
+/* Phones: a smaller logo and tighter margins, so the header fits on one line. */
+@media (max-width: 600px) {
+  header.site { padding: 16px 20px; }
+  .logo .lockup { gap: 8px; }
+  .logo .mark { width: 24px; height: 24px; }
+  .logo .word { font-size: 24px; }
+  nav a { margin-left: 16px; }
+  .notice { max-width: calc(100% - 40px); }
+  .home, .layout { padding-left: 20px; padding-right: 20px; }
+  /* Two covers per row, and the two menus side by side under the search. */
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
+  .tile h3 { font-size: 17px; margin-top: 10px; }
+  .tile .meta { font-size: 13px; }
+  .controls { gap: 10px; }
+  .controls input { flex-basis: 100%; }
+  .controls select { flex: 1 1 0; min-width: 0; }
 }
