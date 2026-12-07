@@ -125,8 +125,19 @@ def main(argv: list[str] | None = None) -> None:
     )
     label.add_argument("--batch", required=True, help="name of the new batch")
     label.add_argument("--people", nargs="+", required=True, help="who labels")
-    label.add_argument("--shared-pairs", type=int, default=100)
-    label.add_argument("--own-pairs", type=int, default=200)
+    label.add_argument(
+        "--kind",
+        choices=["score", "aspects"],
+        default="score",
+        help="score: rate the feeling about each tagged aspect; aspects: pick "
+        "the aspects a sentence talks about, without seeing the tags",
+    )
+    label.add_argument(
+        "--shared", type=int, default=100, help="pairs (score) or sentences (aspects)"
+    )
+    label.add_argument(
+        "--own", type=int, default=200, help="pairs (score) or sentences (aspects)"
+    )
     label.add_argument("--seed", type=int, default=0)
     label.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
     label.add_argument("--labelling-dir", type=Path, default=LABELLING_DIR)
@@ -261,9 +272,10 @@ def main(argv: list[str] | None = None) -> None:
             load_aspects(args.aspects_file),
             args.interim_dir,
             args.labelling_dir,
-            args.shared_pairs,
-            args.own_pairs,
+            args.shared,
+            args.own,
             args.seed,
+            args.kind,
         )
         logging.info("Written: %s, pages in %s", output, args.labelling_dir / "www")
 

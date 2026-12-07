@@ -12,7 +12,10 @@ from pathlib import Path
 
 from feedback_analytics.aspects.aspect_list import Aspect
 
-TEMPLATE = Path(__file__).with_name("label_page.html")
+TEMPLATES = {
+    "score": Path(__file__).with_name("label_page.html"),
+    "aspects": Path(__file__).with_name("label_aspects.html"),
+}
 
 
 def _js(value) -> str:
@@ -39,22 +42,32 @@ def aspect_overview(aspects: list[Aspect]) -> list[dict]:
     ]
 
 
-def build_page(page: str, person: str, items: list[dict], aspects: list[Aspect]) -> str:
-    """The page for ``person``: their items in order, saved under ``page``."""
+def build_page(
+    page: str,
+    person: str,
+    items: list[dict],
+    aspects: list[Aspect],
+    kind: str = "score",
+) -> str:
+    """The page for ``person``: their items in order, saved under ``page``.
+
+    An aspects page gets no tags: the person picks aspects without seeing the
+    tagger's."""
+    keep = (
+        ("id", "game", "sentence", "aspects")
+        if kind == "score"
+        else ("id", "game", "sentence")
+    )
     fields = {
         "__PAGE__": _js(page),
         "__PERSON__": _js(person),
-        "__ITEMS__": _js(
-            [
-                {k: item[k] for k in ("id", "game", "sentence", "aspects")}
-                for item in items
-            ]
-        ),
+        "__ITEMS__": _js([{k: item[k] for k in keep} for item in items]),
         "__ASPECTS__": _js(aspect_overview(aspects)),
     }
-    html = TEMPLATE.read_text()
+    template = TEMPLATES[kind]
+    html = template.read_text()
     for placeholder, value in fields.items():
         if html.count(placeholder) != 1:
-            raise ValueError(f"{placeholder} must appear once in {TEMPLATE.name}")
+            raise ValueError(f"{placeholder} must appear once in {template.name}")
         html = html.replace(placeholder, value)
     return html

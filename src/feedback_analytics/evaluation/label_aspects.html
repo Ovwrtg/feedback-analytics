@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Label game reviews</title>
+<style>
+  :root { --c0: #f3c74a; --c1: #8cc8f0; --c2: #f2a0c4; --c3: #a8dba8; --c4: #d0b8f0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; color: #222;
+         background: #f4f4f2; line-height: 1.45; -webkit-text-size-adjust: 100%; }
+  header { position: sticky; top: 0; z-index: 5; background: #fff;
+           border-bottom: 1px solid #ddd; }
+  .top { max-width: 640px; margin: 0 auto; padding: .55rem .9rem; display: flex;
+         align-items: center; gap: .5rem; }
+  .top .count { font-weight: 600; flex: 1; }
+  .top button { font: inherit; font-size: .9rem; padding: .35rem .6rem;
+                border: 1px solid #ccc; background: #fff; border-radius: 6px; }
+  .bar { height: 4px; background: #eee; }
+  .bar div { height: 100%; background: #3a8f5c; width: 0; transition: width .2s; }
+  main { max-width: 640px; margin: 0 auto; padding: .9rem; padding-bottom: 6rem; }
+  .game { font-size: .85rem; color: #666; margin-bottom: .3rem; }
+  .sentence { background: #fff; border-radius: 10px; padding: 1rem;
+              font-size: 1.12rem; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .sentence mark { border-radius: 3px; padding: 0 .1rem; }
+  .aspect { background: #fff; border-radius: 10px; padding: .8rem; margin-top: .8rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,.08); border-left: 6px solid var(--col); }
+  .aspect h3 { margin: 0 0 .1rem; font-size: 1rem; }
+  .aspect .about { font-size: .88rem; color: #555; margin-bottom: .55rem; }
+  .aspect .about mark { border-radius: 3px; padding: 0 .15rem; }
+  .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; }
+  .levels button, .extra button { font: inherit; border-radius: 7px; cursor: pointer;
+          border: 1px solid #ccc; background: #fafafa; color: #222;
+          -webkit-tap-highlight-color: transparent; }
+  .levels button { padding: .65rem .1rem; font-size: .84rem; }
+  .levels button[data-v="-2"].on { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .levels button[data-v="-1"].on { background: #e67e5f; border-color: #e67e5f; color: #fff; }
+  .levels button[data-v="0"].on  { background: #8c8c8c; border-color: #8c8c8c; color: #fff; }
+  .levels button[data-v="1"].on  { background: #6db37f; border-color: #6db37f; color: #fff; }
+  .levels button[data-v="2"].on  { background: #2e8b57; border-color: #2e8b57; color: #fff; }
+  .extra { display: flex; gap: .4rem; margin-top: .4rem; }
+  .extra button { flex: 1; padding: .45rem; font-size: .82rem; color: #555; }
+  .extra button.on { background: #555; border-color: #555; color: #fff; }
+  .aspect.added { background: #fbfbfb; }
+  .add { margin-top: .8rem; }
+  .addbtn { width: 100%; font: inherit; font-size: .9rem; padding: .6rem; border-radius: 8px;
+            border: 1px dashed #aaa; background: transparent; color: #555; }
+  .addbox { background: #fff; border-radius: 10px; padding: .8rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .addbox p { margin: 0 0 .5rem; font-size: .88rem; color: #555; }
+  .addbox select { width: 100%; font: inherit; padding: .55rem; border-radius: 6px;
+                   border: 1px solid #bbb; background: #fff; }
+  .addrow { display: flex; gap: .5rem; margin-top: .55rem; }
+  .addrow button { flex: 1; font: inherit; padding: .55rem; border-radius: 7px;
+                   border: 1px solid #ccc; background: #fff; }
+  .addrow .ok { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+  .ask { margin: .9rem 0 .4rem; font-weight: 600; }
+  .topics { display: grid; gap: .4rem; }
+  .topic { background: #fff; border-radius: 9px; border-left: 6px solid #ddd;
+           box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .topic.on { border-left-color: var(--bc); }
+  .bigbtn { width: 100%; text-align: left; font: inherit; font-weight: 600;
+            padding: .7rem .8rem; border: 0; background: transparent; color: #222;
+            -webkit-tap-highlight-color: transparent; }
+  .topic.on .bigbtn { color: var(--bc); }
+  .topic.on .bigbtn::after { content: " ✓"; }
+  .parts { padding: 0 .7rem .7rem; display: flex; flex-wrap: wrap; gap: .35rem; }
+  .parts .hint { width: 100%; font-size: .8rem; color: #666; }
+  .part { font: inherit; font-size: .86rem; padding: .45rem .65rem; border-radius: 18px;
+          border: 1px solid #ccc; background: #fafafa; color: #222; }
+  .part.on { background: var(--bc); border-color: var(--bc); color: #fff; }
+  .endrow { margin-top: .8rem; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+        border-top: 1px solid #ddd; z-index: 5; }
+  nav .inner { max-width: 640px; margin: 0 auto; padding: .6rem .9rem; display: flex;
+               gap: .6rem; align-items: center; }
+  nav button { font: inherit; padding: .7rem 1rem; border-radius: 8px;
+               border: 1px solid #ccc; background: #fff; }
+  nav button.next { flex: 1; background: #2f6fd6; border-color: #2f6fd6; color: #fff;
+                    font-weight: 600; }
+  nav button.next.waiting { background: #9db8e6; border-color: #9db8e6; }
+  .saved { font-size: .75rem; color: #777; text-align: center; padding: 0 0 .4rem; }
+  .overlay { position: fixed; inset: 0; background: #f4f4f2; z-index: 10;
+             overflow-y: auto; display: none; }
+  .overlay.open { display: block; }
+  .overlay .inner { max-width: 640px; margin: 0 auto; padding: 1rem 1rem 3rem; }
+  .overlay h2 { margin-top: .4rem; } .overlay h3 { margin-bottom: .3rem; }
+  .overlay .close { position: sticky; top: .5rem; float: right; font: inherit;
+                    padding: .45rem .8rem; border-radius: 6px; border: 1px solid #ccc;
+                    background: #fff; }
+  .levelguide div { background: #fff; border-radius: 8px; padding: .5rem .7rem;
+                    margin: .35rem 0; border-left: 6px solid var(--lc); }
+  .levelguide b { display: inline-block; min-width: 4.6rem; }
+  .levelguide i { color: #555; }
+  .tip { background: #fff; border-radius: 8px; padding: .55rem .75rem; margin: .4rem 0; }
+  .big { background: #fff; border-radius: 10px; padding: .7rem .8rem; margin: .6rem 0;
+         border-top: 5px solid var(--bc); }
+  .big h3 { margin: 0 0 .15rem; } .big > p { margin: 0 0 .4rem; color: #555; font-size: .9rem; }
+  .big ul { margin: 0; padding-left: 1.1rem; font-size: .9rem; }
+  .big li { margin: .15rem 0; } .big li span { color: #666; }
+  dl.words { background: #fff; border-radius: 10px; padding: .6rem .8rem; font-size: .9rem; }
+  dl.words dt { font-weight: 600; margin-top: .35rem; } dl.words dd { margin: 0 0 0 .8rem; color: #444; }
+  .done button { font: inherit; padding: .7rem 1rem; border-radius: 8px;
+                   border: 0; background: #2f6fd6; color: #fff; font-weight: 600; width: 100%; }
+  .done { background: #fff; border-radius: 10px; padding: 1.2rem; text-align: center; }
+  .done button { margin-top: .6rem; }
+  .done .secondary { background: #fff; color: #2f6fd6; border: 1px solid #2f6fd6; }
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <span class="count" id="count"></span>
+    <button id="openGuide">How to label</button>
+    <button id="openAspects">Aspects</button>
+  </div>
+  <div class="bar"><div id="progress"></div></div>
+</header>
+
+<main id="main"></main>
+
+<nav id="nav">
+  <div class="inner">
+    <button id="back">Back</button>
+    <button id="next" class="next">Next</button>
+  </div>
+  <div class="saved" id="saved"></div>
+</nav>
+
+<div class="overlay" id="guide"><div class="inner">
+  <button class="close" data-close="guide">Close</button>
+  <h2>How to label</h2>
+  <p>Each screen shows one sentence from a player's review of a video game on
+  Steam. Pick <b>every aspect the sentence talks about</b>: the game's story, its
+  price, its controls… Whether the player likes it or not doesn't matter here.</p>
+  <p>Tap a big aspect to pick it. Its sub-aspects open below it: tap one if it
+  fits, or leave the big aspect on its own if the sentence talks about it in
+  general ("great gameplay"). A sentence can have several aspects. Tap a picked
+  big aspect again to clear it.</p>
+  <h3>Examples</h3>
+  <div class="tip"><i>"Great story but the servers keep crashing."</i><br>
+  Story and world › Story and characters, and Performance and bugs › Servers and connection.</div>
+  <div class="tip"><i>"The gameplay is fun."</i><br>Gameplay, on its own (no sub-aspect fits).</div>
+  <div class="tip"><i>"10/10, would recommend."</i><br><b>None of these</b>: a verdict on the
+  whole game, no aspect.</div>
+  <h3>Tricky cases</h3>
+  <div class="tip"><b>Only what the sentence says about this game.</b> Talk about
+  other games, the player's own life ("I played it with my brother") or how long
+  they've played ("200 hours in") is no aspect, unless it also says something
+  about the game ("200 hours and still finding new things" is Content and length).</div>
+  <div class="tip"><b>Named things count as their aspect.</b> A boss is Combat, a
+  character is Story and characters, a map or place is World and exploration,
+  even if you don't know the game. If you can't tell what a name is, Skip.</div>
+  <div class="tip"><b>Headings say nothing.</b> A template heading alone like "§ Bugs §" is None of these.</div>
+  <div class="tip"><b>Fun with no source named is None of these.</b> "The game is
+  fun", "addictive", "time flies" say nothing about which part is fun. "The
+  gameplay is fun" or "fun mechanics" is Gameplay.</div>
+  <div class="tip"><b>Label what the sentence really says</b>, as someone who
+  knows the game would read it, not what a machine could spot. Modes count:
+  "I play 6v6 all the time" (Overwatch) is PvP.</div>
+  <h3>Where things go</h3>
+  <div class="tip"><b>Items</b> go with what they're for: loot, rewards and
+  upgrades are Progression and grind; gear for a build, outfits and cosmetics are
+  Customisation; items bought with real money (or a pricier edition) are DLC and
+  microtransactions. An item with nothing said about it is no aspect.</div>
+  <div class="tip"><b>A mechanic with no sub-aspect</b> (driving, crafting,
+  stealth, puzzles) is Gameplay on its own. Add Controls if it's about how it
+  handles ("the driving feels floaty").</div>
+  <div class="tip"><b>World or Atmosphere?</b> World and exploration is what the
+  place is: setting, map, size, places, level design. Atmosphere is how it makes
+  you feel: mood, immersion, tension, horror. "The city feels alive" can be both.</div>
+  <div class="tip"><b>Early access</b>, wishes for future updates and patches are
+  Developer and support › Updates and communication.</div>
+  <div class="tip"><b>Anti-cheat or cheaters?</b> The anti-cheat program (and DRM,
+  launchers, required accounts) is Accounts and DRM. Cheaters themselves are
+  Multiplayer › Other players. "The anti-cheat doesn't stop the hackers" is both.</div>
+  <div class="tip"><b>Co-op</b> is playing on the same team, any size, not only two players.</div>
+  <h3>When unsure</h3>
+  <div class="tip">Search the "Aspects" list for the word in the sentence: the
+  descriptions name most things. A best guess is more useful than Skip.</div>
+  <div class="tip"><b>Skip</b>: you really can't tell. Don't think about one
+  sentence for more than a few seconds.</div>
+  <p>The "Aspects" button at the top lists every aspect and sub-aspect with what
+  belongs in it. Everything is saved as you go, on this device and on the home server.</p>
+</div></div>
+
+<div class="overlay" id="aspects"><div class="inner">
+  <button class="close" data-close="aspects">Close</button>
+  <h2>The things reviews talk about</h2>
+  <p>Every game is described with the same 8 big aspects. Most have sub-aspects.
+  You only need this if a name on a screen is unclear.</p>
+  <div id="aspectList"></div>
+  <h3>Gamer words</h3>
+  <dl class="words">
+    <dt>Co-op</dt><dd>playing together on the same team, against the game.</dd>
+    <dt>PvP</dt><dd>"player versus player": playing against other people.</dd>
+    <dt>Matchmaking</dt><dd>how the game finds other players to play with.</dd>
+    <dt>Grind</dt><dd>repeating the same thing for a long time to unlock something.</dd>
+    <dt>Nerf / buff</dt><dd>a game update that makes something weaker / stronger.</dd>
+    <dt>Build, loadout</dt><dd>the combination of skills or weapons a player picks.</dd>
+    <dt>Frame rate, FPS, stutter</dt><dd>how smoothly the picture moves; stutter is when it jerks.</dd>
+    <dt>Lag</dt><dd>delay caused by a slow connection.</dd>
+    <dt>DLC</dt><dd>extra content sold after the game.</dd>
+    <dt>Microtransactions, battle pass</dt><dd>small purchases inside the game.</dd>
+    <dt>Pay to win</dt><dd>paying money gives an advantage over other players.</dd>
+    <dt>Mods</dt><dd>changes or additions to the game made by players.</dd>
+    <dt>DRM, anti-cheat</dt><dd>software that checks you own the game, or that you aren't cheating.</dd>
+    <dt>Steam Deck</dt><dd>a handheld console that plays Steam games.</dd>
+    <dt>Early access</dt><dd>a game sold before it's finished.</dd>
+  </dl>
+</div></div>
+
+<script>
+const PAGE = __PAGE__;
+const PERSON = __PERSON__;
+const ITEMS = __ITEMS__;  // id, game, sentence: no tags, the check is blind
+const ASPECTS = __ASPECTS__;
+const KEY = "label:" + PAGE + ":" + PERSON;
+const BIG_COLOURS = ["#3a7bd5", "#8e44ad", "#16a085", "#d35400", "#c0392b", "#2c3e50", "#27ae60", "#7f8c8d"];
+
+let state = JSON.parse(localStorage.getItem(KEY) || "null")
+  || {name: PERSON, at: 0, labels: {}, started: new Date().toISOString()};
+state.name = PERSON;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+const BIG = Object.fromEntries(ASPECTS.map((b) => [b.id, b]));
+const BIG_OF = Object.fromEntries(ASPECTS.flatMap((b) => [[b.id, b.id], ...b.subs.map((s) => [s.id, b.id])]));
+state.labels ??= {};
+const picked = (item) => state.labels[item.id];
+const answered = (item) => {
+  const v = picked(item);
+  return v === "none" || v === "skip" || (Array.isArray(v) && v.length > 0);
+};
+const doneCount = () => ITEMS.filter(answered).length;
+// The aspects picked for a sentence: a big aspect's id means "in general".
+function chosen(item) { const v = picked(item); return Array.isArray(v) ? v : []; }
+function setChosen(item, ids) { state.labels[item.id] = ids; if (!ids.length) delete state.labels[item.id]; }
+const groupActive = (ids, big) => ids.some((id) => BIG_OF[id] === big);
+
+function save() {
+  state.updated = new Date().toISOString();
+  localStorage.setItem(KEY, JSON.stringify(state));
+  $("saved").textContent = "Saved on this device";
+  clearTimeout(save.timer);
+  save.timer = setTimeout(sendToServer, 1200);
+}
+async function sendToServer() {
+  try {
+    const r = await fetch("save", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({page: PAGE, name: PERSON, state, items: ITEMS.length})});
+    if (!r.ok) throw new Error(r.status);
+    $("saved").textContent = "Saved on this device and on the home server, " +
+      new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+  } catch (e) {
+    $("saved").textContent = "Saved on this device (home server not reachable right now)";
+  }
+}
+
+function renderAspectList() {
+  $("aspectList").innerHTML = ASPECTS.map((b, i) => `
+    <div class="big" style="--bc:${BIG_COLOURS[i % 8]}"><h3>${esc(b.name)}</h3>
+      <p>${esc(b.description)}</p>
+      ${b.subs.length ? "<ul>" + b.subs.map((s) => `<li><b>${esc(s.name)}</b> <span>${esc(s.description)}</span></li>`).join("") + "</ul>" : ""}
+    </div>`).join("");
+}
+
+function render() {
+  const n = doneCount();
+  $("count").textContent = `${Math.min(state.at + 1, ITEMS.length)} / ${ITEMS.length}`;
+  $("progress").style.width = (100 * n / ITEMS.length) + "%";
+  if (state.at >= ITEMS.length) return renderDone();
+  $("nav").style.display = "";
+  const item = ITEMS[state.at];
+  const ids = chosen(item), v = picked(item);
+  $("main").innerHTML = `
+    <div class="game">${esc(item.game)}</div>
+    <div class="sentence">${esc(item.sentence)}</div>
+    <p class="ask">Which aspects does it talk about?</p>
+    <div class="topics">${ASPECTS.map((b, i) => {
+      const active = groupActive(ids, b.id);
+      return `<div class="topic${active ? " on" : ""}" style="--bc:${BIG_COLOURS[i % 8]}">
+        <button class="bigbtn" data-big="${b.id}">${esc(b.name)}</button>
+        ${active && b.subs.length ? `<div class="parts">
+          <div class="hint">${ids.includes(b.id) ? `Counts as ${esc(b.name)} in general. Tap a sub-aspect if one fits:` : "Sub-aspects picked:"}</div>
+          ${b.subs.map((s) => `<button class="part${ids.includes(s.id) ? " on" : ""}" data-sub="${s.id}" data-of="${b.id}">${esc(s.name)}</button>`).join("")}
+        </div>` : ""}
+      </div>`;
+    }).join("")}</div>
+    <div class="extra endrow">
+      <button data-v="none" class="${v === "none" ? "on" : ""}">None of these</button>
+      <button data-v="skip" class="${v === "skip" ? "on" : ""}">Skip</button>
+    </div>`;
+  $("main").querySelector(".topics").addEventListener("click", (e) => {
+    const t = e.target;
+    let ids = chosen(item);
+    if (t.dataset.big) {
+      const big = t.dataset.big;
+      ids = groupActive(ids, big) ? ids.filter((id) => BIG_OF[id] !== big) : [...ids, big];
+    } else if (t.dataset.sub) {
+      const sub = t.dataset.sub, big = t.dataset.of;
+      ids = ids.includes(sub) ? ids.filter((id) => id !== sub) : [...ids.filter((id) => id !== big), sub];
+      if (!groupActive(ids, big)) ids.push(big);  // last sub-aspect removed: back to "in general"
+    } else return;
+    setChosen(item, ids); save(); render();
+  });
+  $("main").querySelector(".endrow").addEventListener("click", (e) => {
+    const val = e.target.dataset?.v;
+    if (!val) return;
+    if (picked(item) === val) delete state.labels[item.id]; else state.labels[item.id] = val;
+    save(); render();
+  });
+  $("back").disabled = state.at === 0;
+  $("next").classList.toggle("waiting", !answered(item));
+  $("next").textContent = state.at === ITEMS.length - 1 ? "Finish" : "Next";
+}
+
+function renderDone() {
+  $("nav").style.display = "none";
+  const left = ITEMS.length - doneCount();
+  $("main").innerHTML = `<div class="done"><h2>${left ? "Almost done" : "All done, thank you!"}</h2>
+    <p>${left ? `${left} sentence${left > 1 ? "s" : ""} still have an empty answer.` : "Your answers are saved on the home server."}</p>
+    ${left ? '<button id="firstEmpty">Go to the first one</button>' : ""}
+    <button id="share" class="secondary">Send my answers as a file</button>
+    <button id="review" class="secondary">Look through my answers</button></div>`;
+  if (left) $("firstEmpty").addEventListener("click", () => { state.at = ITEMS.findIndex((i) => !answered(i)); save(); render(); });
+  $("review").addEventListener("click", () => { state.at = 0; save(); render(); });
+  $("share").addEventListener("click", shareFile);
+}
+
+async function shareFile() {
+  const text = JSON.stringify({page: PAGE, name: state.name, state}, null, 1);
+  const file = new File([text], `labels-${PAGE}-${state.name}.json`, {type: "application/json"});
+  if (navigator.canShare?.({files: [file]})) {
+    try { await navigator.share({files: [file], title: "My labels"}); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+}
+
+$("next").addEventListener("click", () => { state.at = Math.min(state.at + 1, ITEMS.length); save(); render(); window.scrollTo(0, 0); });
+$("back").addEventListener("click", () => { state.at = Math.max(state.at - 1, 0); save(); render(); window.scrollTo(0, 0); });
+$("openGuide").addEventListener("click", () => $("guide").classList.add("open"));
+$("openAspects").addEventListener("click", () => $("aspects").classList.add("open"));
+for (const b of document.querySelectorAll("[data-close]")) b.addEventListener("click", () => $(b.dataset.close).classList.remove("open"));
+
+renderAspectList();
+if (!localStorage.getItem(KEY)) $("guide").classList.add("open");
+render();
+sendToServer();
+</script>
+</body>
+</html>

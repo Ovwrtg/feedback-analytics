@@ -1,4 +1,10 @@
-"""Batches of sentences for people to score by hand (D15, D22).
+"""Batches of sentences for people to label by hand (D15, D22).
+
+Two kinds of batch. **score**: each sentence comes with the aspects the tagger
+gave it, and the person rates the feeling about each (step 6's check).
+**aspects**: the sentence comes alone and the person picks every aspect it
+talks about, without seeing the tagger's (step 5's check); half its sentences
+were tagged and half weren't, so both wrong tags and missed aspects show.
 
 A batch has a shared set, labelled by everyone, and one set of its own per
 person. The shared set shows how far two people agree, which is the ceiling for
@@ -61,24 +67,35 @@ def candidates(
     used: set[str],
     rng: np.random.Generator,
     pool: int = POOL_PER_LENGTH,
+    untagged: bool = False,
 ) -> pd.DataFrame:
-    """One game's sentences that can be drawn, at most ``pool`` per length.
+    """One game's sentences that can be drawn, at most ``pool`` per stratum.
 
     Each row is a page item: id, game, length, sentence and its aspects (name
     and the words that triggered the tag). Flagged tags are dropped first, so a
-    sentence whose only tags were flagged is no candidate.
+    sentence whose only tags were flagged counts as untagged. Without
+    ``untagged`` only tagged sentences are candidates and the stratum is the
+    length; with it, every sentence is, and the stratum is length and whether
+    it was tagged ("short, tagged").
     """
     tags = tags[~tags["doubtful_sense"]]
-    # Choose the sentences first, then build aspect lists for those few only.
-    table = sentences.merge(tags[KEY].drop_duplicates(), on=KEY)
+    keys = tags[KEY].drop_duplicates().assign(tagged=True)
+    table = sentences.merge(keys, on=KEY, how="left" if untagged else "inner")
+    table["tagged"] = table["tagged"].fillna(False).astype(bool)
     table["id"] = [
         sentence_id(app_id, r, i)
         for r, i in zip(table["recommendationid"], table["sentence_index"], strict=True)
     ]
     table["length"] = length_of(table["sentence"].str.split().str.len())
     table = table[table["length"].notna() & ~table["id"].isin(used)]
+    table["stratum"] = table["length"]
+    if untagged:
+        table["stratum"] = table["length"] + table["tagged"].map(
+            {True: ", tagged", False: ", untagged"}
+        )
+    # Choose the sentences first, then build aspect lists for those few only.
     seed = int(rng.integers(2**31))
-    table = table.sample(frac=1, random_state=seed).groupby("length").head(pool)
+    table = table.sample(frac=1, random_state=seed).groupby("stratum").head(pool)
     by_id = {aspect.id: aspect for aspect in aspects}
     names = {aspect.id: aspect.name for aspect in aspects}
     lists: dict[tuple, list[dict]] = {}
@@ -92,38 +109,51 @@ def candidates(
             }
         )
     table["aspects"] = [
-        lists[key]
+        lists.get(key, [])
         for key in zip(table["recommendationid"], table["sentence_index"], strict=True)
     ]
     table = table.reset_index(drop=True)
     table["game"] = game
-    return table[["id", "game", "length", "sentence", "aspects"]]
+    return table[["id", "game", "length", "tagged", "stratum", "sentence", "aspects"]]
+
+
+def tagged_shares() -> dict[str, float]:
+    """Shares for an aspects batch: the lengths' shares, half tagged."""
+    return {
+        f"{length}, {status}": share / 2
+        for length, share in SHARES.items()
+        for status in ("tagged", "untagged")
+    }
 
 
 def draw(
     pools: dict[int, pd.DataFrame],
-    target_pairs: int,
+    target: int,
     rng: np.random.Generator,
     taken: set[str],
+    shares: dict[str, float] = SHARES,
+    count_pairs: bool = True,
 ) -> list[dict]:
-    """Sentences until they hold ``target_pairs`` pairs, one game at a time.
+    """Sentences until they reach ``target``, one game at a time.
 
-    Games take turns in a shuffled order, so each gets about as many sentences.
-    Each turn takes the length furthest below its share so far, or any length
-    when the game has none of it left. Ids drawn are added to ``taken``, so
-    later draws from the same pools never repeat them.
+    ``target`` counts pairs (aspects of sentences), or sentences without
+    ``count_pairs``. Games take turns in a shuffled order, so each gets about
+    as many sentences. Each turn takes the stratum furthest below its share so
+    far, or any stratum when the game has none of it left. Ids drawn are added
+    to ``taken``, so later draws from the same pools never repeat them.
     """
     order = sorted(pools)
     rng.shuffle(order)
-    counts = dict.fromkeys(SHARES, 0)
+    counts = dict.fromkeys(shares, 0)
     items: list[dict] = []
-    pairs = 0
+    reached = 0
     empty_turns = 0
     turn = 0
-    while pairs < target_pairs:
+    unit = "pairs" if count_pairs else "sentences"
+    while reached < target:
         if empty_turns >= len(order):
             raise ValueError(
-                f"only {pairs} pairs left to draw, {target_pairs} were asked for"
+                f"only {reached} {unit} left to draw, {target} were asked for"
             )
         pool = pools[order[turn % len(order)]]
         turn += 1
@@ -133,14 +163,16 @@ def draw(
             continue
         empty_turns = 0
         total = sum(counts.values()) + 1
-        wanted = max(SHARES, key=lambda length: SHARES[length] * total - counts[length])
-        same = left[left["length"] == wanted]
+        wanted = max(
+            shares, key=lambda stratum: shares[stratum] * total - counts[stratum]
+        )
+        same = left[left["stratum"] == wanted]
         choices = same if len(same) else left
         row = choices.iloc[int(rng.integers(len(choices)))]
         taken.add(row["id"])
-        counts[row["length"]] += 1
+        counts[row["stratum"]] = counts.get(row["stratum"], 0) + 1
         items.append(row.to_dict())
-        pairs += len(row["aspects"])
+        reached += len(row["aspects"]) if count_pairs else 1
     return items
 
 
@@ -170,20 +202,32 @@ def used_sentences(labelling_dir: Path = LABELLING_DIR) -> set[str]:
 def make_batch(
     pools: dict[int, pd.DataFrame],
     people: list[str],
-    shared_pairs: int,
-    own_pairs: int,
+    shared: int,
+    own: int,
     rng: np.random.Generator,
     name: str,
+    kind: str = "score",
 ) -> dict:
-    """The shared set, then each person's own set; no sentence is in two."""
+    """The shared set, then each person's own set; no sentence is in two.
+
+    A score batch counts pairs and balances lengths; an aspects batch counts
+    sentences and balances lengths and tagged against untagged."""
+    if kind not in ("score", "aspects"):
+        raise ValueError(f"unknown kind of batch: {kind!r}")
+    options = (
+        {"shares": SHARES, "count_pairs": True}
+        if kind == "score"
+        else {"shares": tagged_shares(), "count_pairs": False}
+    )
     taken: set[str] = set()
-    shared = draw(pools, shared_pairs, rng, taken)
-    own = {person: draw(pools, own_pairs, rng, taken) for person in people}
+    shared_set = draw(pools, shared, rng, taken, **options)
+    own_sets = {person: draw(pools, own, rng, taken, **options) for person in people}
     return {
         "batch": name,
+        "kind": kind,
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
-        "shared": shared,
-        "own": own,
+        "shared": shared_set,
+        "own": own_sets,
     }
 
 
@@ -203,6 +247,7 @@ def describe(batch: dict) -> dict:
             "pairs": sum(len(item["aspects"]) for item in items),
             "lengths": {k: int(lengths.get(k, 0)) for k in LENGTHS},
             "games": len({item["game"] for item in items}),
+            "tagged": sum(bool(item.get("aspects")) for item in items),
         }
 
     return {
@@ -218,11 +263,15 @@ def write_batch(
     aspects: list[Aspect],
     interim_dir: Path,
     labelling_dir: Path = LABELLING_DIR,
-    shared_pairs: int = 100,
-    own_pairs: int = 200,
+    shared: int = 100,
+    own: int = 200,
     seed: int = 0,
+    kind: str = "score",
 ) -> Path:
     """Draw a batch and write it with one page per person.
+
+    ``shared`` and ``own`` count pairs in a score batch, sentences in an
+    aspects batch.
 
     ``<labelling_dir>/<name>/batch.json`` holds the sets; each person's page
     goes to ``<labelling_dir>/www/<name>/<person>/index.html``, the folder the
@@ -246,8 +295,9 @@ def write_batch(
             aspects,
             used,
             rng,
+            untagged=kind == "aspects",
         )
-    batch = make_batch(pools, people, shared_pairs, own_pairs, rng, name)
+    batch = make_batch(pools, people, shared, own, rng, name, kind)
     batch["seed"] = seed
     batch["counts"] = describe(batch)
     folder.mkdir(parents=True, exist_ok=True)
@@ -268,10 +318,11 @@ def write_pages(
     from feedback_analytics.evaluation.label_page import build_page
 
     batch = json.loads((labelling_dir / name / "batch.json").read_text())
+    kind = batch.get("kind", "score")
     written = []
     for person, items in pages(batch).items():
         page = labelling_dir / "www" / name / person / "index.html"
         page.parent.mkdir(parents=True, exist_ok=True)
-        page.write_text(build_page(name, person, items, aspects))
+        page.write_text(build_page(name, person, items, aspects, kind))
         written.append(page)
     return written

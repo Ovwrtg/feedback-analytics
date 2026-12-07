@@ -11,6 +11,7 @@ from feedback_analytics.evaluation.labelling import (
     length_of,
     make_batch,
     pages,
+    tagged_shares,
     used_sentences,
     write_pages,
 )
@@ -146,3 +147,47 @@ def test_rebuilt_pages_keep_the_same_sentences_in_the_same_order(tmp_path):
     assert [first.index(f'"id": "{i}"') for i in order] == sorted(
         first.index(f'"id": "{i}"') for i in order
     )
+
+
+def test_aspects_candidates_include_untagged_sentences_without_their_tags():
+    sentences = pd.DataFrame(
+        {
+            "recommendationid": ["a", "b", "c"],
+            "sentence_index": 0,
+            "sentence": [words(5), words(5), words(30)],
+        }
+    )
+    tags = pd.DataFrame(
+        {
+            "recommendationid": ["a", "b"],
+            "sentence_index": 0,
+            "aspect": ["combat", "combat"],
+            "terms": [["fight"], ["fight"]],
+            "doubtful_sense": [False, True],
+        }
+    )
+    rng = np.random.default_rng(0)
+    table = candidates(sentences, tags, 7, "G", ASPECTS, set(), rng, untagged=True)
+    by_id = table.set_index("id")
+    # b's only tag was flagged, so it counts as untagged.
+    assert by_id["tagged"].to_dict() == {"7:a:0": True, "7:b:0": False, "7:c:0": False}
+    assert by_id.loc["7:c:0", "stratum"] == "long, untagged"
+    assert by_id.loc["7:b:0", "aspects"] == []
+
+
+def test_aspects_batch_counts_sentences_and_is_half_tagged():
+    rng = np.random.default_rng(5)
+    half_tagged = {}
+    for app_id in (1, 2, 3):
+        sentences, tags = game_tables(200)
+        tags = tags[tags.index % 2 == 0]
+        half_tagged[app_id] = candidates(
+            sentences, tags, app_id, f"G{app_id}", ASPECTS, set(), rng, untagged=True
+        )
+    assert sum(tagged_shares().values()) == pytest.approx(1)
+    batch = make_batch(half_tagged, ["ana"], 0, 80, rng, "a1", kind="aspects")
+    items = batch["own"]["ana"]
+    assert len(items) == 80
+    assert sum(item["tagged"] for item in items) == 40
+    lengths = pd.Series([item["length"] for item in items]).value_counts()
+    assert lengths["medium"] == 40 and lengths["short"] == 20 and lengths["long"] == 20
