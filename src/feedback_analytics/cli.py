@@ -5,6 +5,7 @@ Run from the repo root, e.g. ``uv run feedback-analytics ingest-reviews``.
 
 import argparse
 import logging
+import os
 from pathlib import Path
 
 import httpx
@@ -41,6 +42,7 @@ from feedback_analytics.evaluation.labelling import (
 from feedback_analytics.ingest.reviews_download import download_reviews
 from feedback_analytics.processing.clean_reviews import clean_reviews
 from feedback_analytics.processing.segment_reviews import segment_reviews
+from feedback_analytics.sentiment.scoring import ASPECT_MODEL
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -154,6 +156,27 @@ def main(argv: list[str] | None = None) -> None:
     pages.add_argument("--games-file", type=Path, default=GAMES_FILE)
     pages.add_argument("--game", type=int, default=None, help=argparse.SUPPRESS)
 
+    score = commands.add_parser(
+        "score-tags",
+        parents=[common],
+        help="score how players feel about each tagged aspect, -2 to +2 "
+        "(step 6); needs the GPU models",
+    )
+    score.add_argument("--interim-dir", type=Path, default=Path("data/interim"))
+    score.add_argument("--aspect-model", default=ASPECT_MODEL)
+    score.add_argument("--batch-size", type=int, default=256)
+    score.add_argument(
+        "--workers",
+        type=int,
+        default=max(1, (os.cpu_count() or 2) // 2),
+        help="CPU processes for spaCy's parser (default: half the cores)",
+    )
+    score.add_argument(
+        "--force",
+        action="store_true",
+        help="score again games already scored from the same tags and models",
+    )
+
     count = commands.add_parser(
         "count-aspects",
         parents=[common],
@@ -231,6 +254,24 @@ def main(argv: list[str] | None = None) -> None:
             )
             if output:
                 logging.info("Done: %s", output)
+
+    if args.command == "score-tags":
+        # Imported here: torch and transformers are heavy and not in CI.
+        from feedback_analytics.sentiment.scoring import (
+            PartFinder,
+            TransformerModels,
+            score_tags,
+        )
+
+        models = TransformerModels(args.aspect_model, batch_size=args.batch_size)
+        with PartFinder(args.workers) as finder:
+            for game in games:
+                logging.info("Scoring tags of %s (%d)", game.name, game.app_id)
+                output = score_tags(
+                    game.app_id, args.interim_dir, models, finder, force=args.force
+                )
+                if output:
+                    logging.info("Done: %s", output)
 
     if args.command == "count-aspects":
         aspects = load_aspects(args.aspects_file)
