@@ -35,6 +35,10 @@ simply where the first data comes from.
 simplest method at each one. More games are coming, and the website goes
 online with version 1.0.
 
+**Not live.** Everything runs on one home computer, so the numbers don't
+update as new reviews arrive: each game's reviews are downloaded and processed
+again about once a month. New games are added the same way, over time.
+
 <!-- TODO: a screenshot of a game page, saved in docs/ -->
 
 ## How it works
