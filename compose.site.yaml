@@ -1,0 +1,82 @@
+# Runs Prismatic, the website, on ousia, reached only through a Cloudflare Tunnel.
+# Two containers:
+#   prismatic-site    nginx, sending the plain files in site/; no ports, no way out
+#   prismatic-tunnel  cloudflared: it rings Cloudflare, keeps the line open and
+#                     passes visitors' requests on to prismatic-site
+#
+#   sudo docker compose -f compose.site.yaml up -d
+#   sudo docker compose -f compose.site.yaml logs
+#   sudo docker compose -f compose.site.yaml down
+#
+# Load the firewall rules in deploy/prismatic-walls.nft before starting it.
+# site/data.js is not in Git: copy it over after each `export-site`.
+
+name: prismatic
+
+services:
+  site:
+    # nginx's own image that runs as an ordinary user, not root, on port 8080.
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    container_name: prismatic-site
+    restart: unless-stopped
+    volumes:
+      - ./site:/usr/share/nginx/html:ro
+      - ./deploy/nginx-site.conf:/etc/nginx/conf.d/default.conf:ro
+    # nginx keeps its process ID and temporary files in /tmp; everything else is
+    # read-only.
+    tmpfs:
+      - /tmp:size=16m
+    # Only on the site network, and no ports: nothing reaches it but cloudflared.
+    networks: [site]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 50
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"       # keep logs from slowly filling the disk
+        max-file: "2"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: prismatic-tunnel
+    # The tunnel's settings (prismatic.ovwrtg.com -> http://prismatic-site:8080)
+    # live in Cloudflare's dashboard; the token says which tunnel this is.
+    command: tunnel --no-autoupdate run
+    # cloudflared.env holds one line, TUNNEL_TOKEN=…: a password, so never in Git.
+    env_file: cloudflared.env
+    restart: unless-stopped
+    depends_on: [site]
+    # site: to reach nginx. tunnel: its way out to Cloudflare.
+    networks: [site, tunnel]
+    # Ask Cloudflare's DNS directly: ousia's own is behind the walls.
+    dns: [1.1.1.1, 1.0.0.1]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+networks:
+  site:
+    name: prismatic-site-net
+    # No route out of ousia at all: not the internet, not the home network.
+    internal: true
+    driver_opts:
+      # A fixed name for its network card on ousia, so the firewall can find it.
+      com.docker.network.bridge.name: br-pm-site
+  tunnel:
+    name: prismatic-tunnel-net
+    driver_opts:
+      com.docker.network.bridge.name: br-pm-tunnel

@@ -1,0 +1,15 @@
+# Loads the firewall walls around Prismatic, the website (prismatic-walls.nft) at boot.
+# Installed as /etc/systemd/system/prismatic-walls.service.
+[Unit]
+Description=Firewall walls around Prismatic, the website
+# Before Docker starts any container, so the site never runs without them.
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/prismatic-walls.nft
+ExecStop=/usr/sbin/nft delete table inet prismatic_walls
+
+[Install]
+WantedBy=multi-user.target

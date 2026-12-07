@@ -1,0 +1,50 @@
+#!/usr/sbin/nft -f
+# Firewall walls around Prismatic, the website (compose.site.yaml). Its two Docker networks
+# have fixed names for their network cards on the host:
+#   br-pm-site    nginx and cloudflared
+#   br-pm-tunnel  cloudflared's way out to the internet
+# Whatever comes from either may not reach the host itself, the home network, Tailscale or
+# any other container. cloudflared may still reach the internet, and nginx.
+#
+# A table of its own: Docker's and Tailscale's rules are left alone. The firewall runs every
+# table, and a packet dropped by any one of them is gone.
+# Installed as /etc/prismatic-walls.nft and loaded at boot by prismatic-walls.service.
+
+# Make sure the table exists, then delete it, so loading this file twice starts clean.
+table inet prismatic_walls
+delete table inet prismatic_walls
+
+table inet prismatic_walls {
+    # Addresses that only mean something inside a private network.
+    set private4 {
+        type ipv4_addr
+        flags interval
+        elements = {
+            10.0.0.0/8,        # private networks
+            172.16.0.0/12,     # private networks: Docker's, so every other container
+            192.168.0.0/16,    # private networks: the home network, the router
+            100.64.0.0/10,     # Tailscale (and CG-NAT)
+            169.254.0.0/16,    # link-local
+            127.0.0.0/8        # the host talking to itself
+        }
+    }
+
+    # Packets addressed to the host itself (SSH, the labelling pages, Tailscale…).
+    chain input {
+        type filter hook input priority -10; policy accept;
+        iifname { "br-pm-site", "br-pm-tunnel" } counter drop
+    }
+
+    # Packets passing through the host, on their way somewhere else.
+    chain forward {
+        type filter hook forward priority -10; policy accept;
+        # cloudflared and nginx talking on their shared network: allowed.
+        iifname "br-pm-site" oifname "br-pm-site" accept
+        # From either network to any private address: blocked.
+        iifname { "br-pm-site", "br-pm-tunnel" } ip daddr @private4 counter drop
+        iifname { "br-pm-site", "br-pm-tunnel" } ip6 daddr { fc00::/7, fe80::/10 } counter drop
+        # The site network goes nowhere else either (a second wall: Docker's internal: true
+        # already gives it no route out).
+        iifname "br-pm-site" counter drop
+    }
+}
