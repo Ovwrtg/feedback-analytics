@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 
 from feedback_analytics.analysis.counting import count_aspects
+from feedback_analytics.analysis.figures import FIGURES, plot_results
 from feedback_analytics.api.prototype_data import PROTOTYPE_DATA, write_prototype_data
 from feedback_analytics.aspects.aspect_list import ASPECTS_FILE, load_aspects
 from feedback_analytics.aspects.check import (
@@ -211,6 +212,15 @@ def main(argv: list[str] | None = None) -> None:
         help="also count tags the word-sense check flagged",
     )
 
+    plot = commands.add_parser(
+        "plot-results",
+        parents=[common],
+        help="draw the README's results chart, in light and dark versions",
+    )
+    plot.add_argument("--processed-dir", type=Path, default=Path("data/processed"))
+    plot.add_argument("--aspects-file", type=Path, default=ASPECTS_FILE)
+    plot.add_argument("--output-dir", type=Path, default=FIGURES)
+
     export = commands.add_parser(
         "export-prototype",
         parents=[common],
@@ -324,6 +334,12 @@ def main(argv: list[str] | None = None) -> None:
             )
             if output:
                 logging.info("Done: %s", output)
+
+    if args.command == "plot-results":
+        for path in plot_results(
+            games, load_aspects(args.aspects_file), args.processed_dir, args.output_dir
+        ):
+            logging.info("Written: %s", path)
 
     if args.command == "export-prototype":
         aspects = load_aspects(args.aspects_file)
